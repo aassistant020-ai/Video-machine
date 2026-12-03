@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import json
 import time
@@ -6,13 +7,19 @@ import urllib.parse
 import requests
 
 try:
-    from config import STYLE
+    from config import CHARACTER, STYLE
 except Exception:
-    STYLE = "cinematic lighting, vivid colors, vertical composition, highly detailed"
+    CHARACTER = "semi-realistic 3D rendered character, young Indian man explorer"
+    STYLE = "sharp focus, highly detailed realistic face, cinematic lighting, 3D render"
 
-WIDTH, HEIGHT = 1080, 1920
-SEED = 7  # ek e seed, jate character prai ek e thake
-MODELS = ["flux", "flux", None, None]  # shesh duto te model parameter chhara
+# chhoto size e shuru kori, mukh beshi sharp ashe. Video te upscale korbo.
+WIDTH, HEIGHT = 768, 1344
+SEED = 7
+MODELS = ["flux", "flux", None, None]
+
+FACE_BOOST = "medium shot, hero's face large, clear and sharp, looking toward camera or in clear side profile"
+# dure/chhoto manush hole mukh blur hoy, tai ei shobdo gulo bodle dei
+FAR_WORDS = r"(extreme wide shot|wide shot|wide angle|long shot|full body shot|full body|aerial view|bird'?s[- ]eye view|distant|tiny figure|silhouette)"
 
 
 def fetch_image(prompt, path, seed, model):
@@ -32,6 +39,11 @@ def fetch_image(prompt, path, seed, model):
         f.write(r.content)
 
 
+def build_prompt(scene):
+    place = re.sub(FAR_WORDS, "medium shot", scene.get("image_prompt_en", ""), flags=re.I)
+    return f"{FACE_BOOST}, {CHARACTER}, {place}, {STYLE}, no text, no watermark"
+
+
 def main():
     if not os.path.exists("story.json"):
         print("ERROR: story.json nei. Age story.py chalate hobe.")
@@ -43,7 +55,7 @@ def main():
     failed = []
 
     for i, scene in enumerate(scenes, start=1):
-        prompt = f"{scene['full_image_prompt']}, {STYLE}, no text, no watermark"
+        prompt = build_prompt(scene)
         path = f"images/scene_{i:02d}.jpg"
         ok = False
         for attempt, model in enumerate(MODELS):
@@ -58,7 +70,7 @@ def main():
                 time.sleep(15 * (attempt + 1))
         if not ok:
             failed.append(i)
-        time.sleep(5)  # free server ke chap na deoar jonno
+        time.sleep(5)
 
     if failed:
         print("ERROR: ei scene gulo hoyni:", failed)
