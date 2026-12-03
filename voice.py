@@ -17,7 +17,6 @@ async def _edge_save(text, path, voice):
 
 
 def try_edge(text, path):
-    """Prothom scene e kon voice kaj kore seta khuje ber kore."""
     for voice in VOICES:
         try:
             asyncio.run(_edge_save(text, path, voice))
@@ -43,7 +42,7 @@ def main():
 
     os.makedirs("audio", exist_ok=True)
     scenes = story["scenes"]
-    engine = None  # "edge" ba "gtts"
+    engine = None
     voice = None
 
     for i, scene in enumerate(scenes, start=1):
@@ -71,7 +70,6 @@ def main():
 
         print(f"scene {i}/{len(scenes)} ready ({os.path.getsize(path)} bytes)")
 
-    # shob scene ek file e joro, shunte subidha hobe
     with open("audio/full.mp3", "wb") as out:
         for i in range(1, len(scenes) + 1):
             with open(f"audio/scene_{i:02d}.mp3", "rb") as part:
