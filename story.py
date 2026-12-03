@@ -21,12 +21,17 @@ if not API_KEY:
     print("ERROR: GEMINI_API_KEY secret paoa jayni. Secret er naam hubohu GEMINI_API_KEY ache kina dekho.")
     sys.exit(1)
 
-MODELS = [
-    "gemini-2.5-flash",
+BASE = "https://generativelanguage.googleapis.com/v1beta"
+HEADERS = {"x-goog-api-key": API_KEY, "Content-Type": "application/json"}
+
+# Prothome ei gulo try korbo, tarpor Google er list theke bakigulo
+PREFERRED = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
     "gemini-flash-latest",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-flash-lite-latest",
 ]
+SKIP_WORDS = ["image", "tts", "audio", "live", "embedding", "robotics", "computer-use", "vision"]
 
 PROMPT = """
 You are a scriptwriter for a YouTube Shorts adventure cartoon series.
@@ -64,15 +69,40 @@ def clean_json(text):
     return text.strip()
 
 
+def get_models():
+    """Google theke ekhon available flash model er list ane."""
+    found = []
+    try:
+        r = requests.get(f"{BASE}/models?pageSize=200", headers=HEADERS, timeout=30)
+        if r.status_code != 200:
+            print("WARN: model list ana gelo na:", r.status_code, r.text[:300])
+        else:
+            for m in r.json().get("models", []):
+                name = m.get("name", "").replace("models/", "")
+                methods = m.get("supportedGenerationMethods", [])
+                if "generateContent" in methods and "flash" in name:
+                    if not any(w in name for w in SKIP_WORDS):
+                        found.append(name)
+            print("INFO: available flash models:", found)
+    except Exception as e:
+        print("WARN: model list error:", e)
+
+    order = []
+    for name in PREFERRED + sorted(found, reverse=True):
+        if name not in order:
+            order.append(name)
+    return order
+
+
 def make_story():
     last_error = "unknown"
-    for model in MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        for attempt in range(2):
+    for model in get_models():
+        url = f"{BASE}/models/{model}:generateContent"
+        for attempt in range(3):
             try:
                 resp = requests.post(
                     url,
-                    headers={"x-goog-api-key": API_KEY, "Content-Type": "application/json"},
+                    headers=HEADERS,
                     json={
                         "contents": [{"parts": [{"text": PROMPT}]}],
                         "generationConfig": {
@@ -80,21 +110,21 @@ def make_story():
                             "temperature": 1.0,
                         },
                     },
-                    timeout=120,
+                    timeout=90,
                 )
             except Exception as e:
-                last_error = f"{model}: network error {e}"
+                last_error = f"{model}: network error {str(e)[:200]}"
                 print("WARN:", last_error)
-                time.sleep(5)
+                time.sleep(10)
                 continue
 
             if resp.status_code != 200:
-                last_error = f"{model}: HTTP {resp.status_code} {resp.text[:400]}"
+                last_error = f"{model}: HTTP {resp.status_code} {resp.text[:300]}"
                 print("WARN:", last_error)
                 if resp.status_code in (429, 500, 503):
-                    time.sleep(15)
+                    time.sleep(10 * (attempt + 1))
                     continue
-                break  # onno model try korbo
+                break  # 404/400 hole onno model try korbo
 
             try:
                 text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
