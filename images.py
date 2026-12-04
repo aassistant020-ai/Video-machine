@@ -12,31 +12,48 @@ except Exception:
     CHARACTER = "semi-realistic 3D rendered character, young Indian man explorer"
     STYLE = "sharp focus, highly detailed realistic face, cinematic lighting, 3D render"
 
-# chhoto size e shuru kori, mukh beshi sharp ashe. Video te upscale korbo.
+POLL_KEY = os.environ.get("POLLINATIONS_API_KEY", "").strip()
+
 WIDTH, HEIGHT = 768, 1344
 SEED = 7
-MODELS = ["flux", "flux", None, None]
+MAX_TRIES = 6
+GAP = 3 if POLL_KEY else 47  # key chhara hole protita image er por 47 sec opekkha
 
 FACE_BOOST = "medium shot, hero's face large, clear and sharp, looking toward camera or in clear side profile"
-# dure/chhoto manush hole mukh blur hoy, tai ei shobdo gulo bodle dei
 FAR_WORDS = r"(extreme wide shot|wide shot|wide angle|long shot|full body shot|full body|aerial view|bird'?s[- ]eye view|distant|tiny figure|silhouette)"
 
 
-def fetch_image(prompt, path, seed, model):
-    url = (
-        "https://image.pollinations.ai/prompt/"
-        + urllib.parse.quote(prompt)
-        + f"?width={WIDTH}&height={HEIGHT}&seed={seed}&nologo=true"
-    )
-    if model:
-        url += f"&model={model}"
+def safe(text):
+    """Key kokhono log e jate na ashe."""
+    text = str(text)
+    if POLL_KEY:
+        text = text.replace(POLL_KEY, "***")
+    return text[:250]
+
+
+def fetch_image(prompt, path, seed, use_key, use_model):
+    enc = urllib.parse.quote(prompt)
+    params = f"width={WIDTH}&height={HEIGHT}&seed={seed}&nologo=true"
+    if use_model:
+        params += "&model=flux"
+    if use_key and POLL_KEY:
+        url = f"https://gen.pollinations.ai/image/{enc}?{params}&key={POLL_KEY}"
+    else:
+        url = f"https://image.pollinations.ai/prompt/{enc}?{params}"
     r = requests.get(url, timeout=180)
     ctype = r.headers.get("content-type", "")
     if r.status_code != 200 or "image" not in ctype or len(r.content) < 10000:
-        info = r.text[:200] if "image" not in ctype else ""
-        raise RuntimeError(f"HTTP {r.status_code} {ctype} {len(r.content)} bytes {info}")
+        body = r.text[:300] if "image" not in ctype else ""
+        raise RuntimeError(f"HTTP {r.status_code} {body}")
     with open(path, "wb") as f:
         f.write(r.content)
+
+
+def wait_time(msg, attempt):
+    m = re.search(r"[Rr]etry after (\d+)\s*s", msg)
+    if m:
+        return int(m.group(1)) + 4
+    return 12 * (attempt + 1)
 
 
 def build_prompt(scene):
@@ -51,26 +68,32 @@ def main():
     with open("story.json", encoding="utf-8") as f:
         scenes = json.load(f)["scenes"]
 
+    print("INFO: Pollinations key", "ache" if POLL_KEY else "nei (anonymous mode, protita image 47 sec gap)")
     os.makedirs("images", exist_ok=True)
     failed = []
+    use_key = bool(POLL_KEY)
 
     for i, scene in enumerate(scenes, start=1):
         prompt = build_prompt(scene)
         path = f"images/scene_{i:02d}.jpg"
         ok = False
-        for attempt, model in enumerate(MODELS):
-            seed = SEED if attempt < 2 else SEED + attempt
+        for attempt in range(MAX_TRIES):
+            use_model = attempt < 3  # 3 bar fail hole model parameter chhara try
             try:
-                fetch_image(prompt, path, seed, model)
+                fetch_image(prompt, path, SEED, use_key, use_model)
                 print(f"OK: scene {i}/{len(scenes)} ({os.path.getsize(path)//1024} KB, try {attempt+1})")
                 ok = True
                 break
             except Exception as e:
-                print(f"WARN: scene {i} try {attempt+1} fail: {str(e)[:250]}")
-                time.sleep(15 * (attempt + 1))
+                msg = safe(e)
+                print(f"WARN: scene {i} try {attempt+1}: {msg}")
+                if use_key and ("401" in msg or "403" in msg):
+                    print("WARN: key kaj korlo na, anonymous mode e jachchi")
+                    use_key = False
+                time.sleep(wait_time(msg, attempt))
         if not ok:
             failed.append(i)
-        time.sleep(5)
+        time.sleep(GAP if use_key == bool(POLL_KEY) else 47)
 
     if failed:
         print("ERROR: ei scene gulo hoyni:", failed)
