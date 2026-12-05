@@ -1,0 +1,31 @@
+name: Test fix
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core libraqm0 libfribidi0 libharfbuzz0b
+          pip install requests "Pillow>=10" edge-tts gTTS
+      - run: python story.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python voice.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python caption_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fix-test
+          path: |
+            audio/
+            caption_test.png
+            story.json
