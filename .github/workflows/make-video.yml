@@ -1,0 +1,36 @@
+name: Make video
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools and Bengali font
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          fc-list | grep -i "Noto Sans Bengali" | head -n 2 || echo "WARN: Bengali font paoa jayni"
+      - run: pip install requests edge-tts gTTS
+      - run: python story.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python voice.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python images.py
+        env:
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+      - run: python render.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-output
+          path: |
+            video.mp4
+            story.json
+            images/
+            audio/
