@@ -39,10 +39,7 @@ def tts_models():
 
 
 def gemini_tts(text, path):
-    prompt = (
-        "Say this Bengali adventure story for a YouTube Short in a warm, exciting "
-        "storyteller voice, clear pronunciation, medium pace:\n\n" + text
-    )
+    # shudhu Bengali lekha pathai, kono ingriji instruction na, noile se oita-o pore felbe
     last = "kono model paoa gelo na"
     for model in tts_models():
         for attempt in range(3):
@@ -51,7 +48,7 @@ def gemini_tts(text, path):
                     f"{BASE}/models/{model}:generateContent",
                     headers=HEADERS,
                     json={
-                        "contents": [{"parts": [{"text": prompt}]}],
+                        "contents": [{"parts": [{"text": text}]}],
                         "generationConfig": {
                             "responseModalities": ["AUDIO"],
                             "speechConfig": {
@@ -137,7 +134,6 @@ def main():
         scenes = [s["narration_bn"].strip() for s in json.load(f)["scenes"]]
 
     os.makedirs("audio", exist_ok=True)
-    # scene timing er jonno: protita scene er akkhor sonkhya
     with open("audio/timing.json", "w", encoding="utf-8") as f:
         json.dump({"weights": [len(s) for s in scenes]}, f)
 
