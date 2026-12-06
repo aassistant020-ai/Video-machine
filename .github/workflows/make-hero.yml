@@ -1,0 +1,26 @@
+name: Make hero
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install rembg onnxruntime Pillow numpy scipy
+      - run: python make_hero.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hero
+          path: hero.png
+      - name: Save hero.png in repo
+        run: |
+          git config user.name "video-machine"
+          git config user.email "bot@users.noreply.github.com"
+          git add hero.png
+          git commit -m "add hero cutout" || echo "nothing to commit"
+          git push
