@@ -1,0 +1,41 @@
+name: Make video v3
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg libraqm0 libfribidi0 libharfbuzz0b
+          pip install requests "Pillow>=10" numpy edge-tts gTTS
+      - name: Make hero if missing
+        run: |
+          if [ ! -f hero.png ]; then
+            pip install rembg onnxruntime scipy
+            python make_hero.py
+          fi
+      - run: python story3.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python voice.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python backgrounds.py
+        env:
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+      - run: python animate.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-v3
+          path: |
+            video.mp4
+            story.json
+            images/
+            audio/
