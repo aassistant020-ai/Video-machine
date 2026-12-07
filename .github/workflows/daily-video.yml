@@ -1,0 +1,61 @@
+name: Daily video
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 19 * * *"   # roj 1:00 AM (IST) e shuru
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg libraqm0 libfribidi0 libharfbuzz0b
+          pip install requests "Pillow>=10" numpy scipy edge-tts gTTS
+      - name: Make hero if missing
+        run: |
+          if [ ! -f hero.png ]; then
+            pip install rembg onnxruntime
+            python make_hero.py
+          fi
+      - run: python story3.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python voice.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python backgrounds.py
+        env:
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+      - run: python placement.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python animate.py
+      - run: python audio_fx.py
+      - run: python make_upload.py
+      - run: python make_meta.py
+      - name: Publish release (Make eta theke video nibe)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE=$(TZ=Asia/Kolkata date +%F)
+          TAG="video-$DATE"
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" short.mp4 --title "$(cat title.txt)" --notes-file notes.txt
+          # shudhu shesh 7 ta release rakhi
+          gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily-video
+          retention-days: 3
+          path: |
+            final.mp4
+            story.json
