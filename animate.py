@@ -300,17 +300,19 @@ def main():
 
             frame = ImageChops.multiply(frame, vignette)
 
+            # age scene-er crossfade, tarpor caption (jate caption bhoot na dekhay)
+            if prev_last is not None and fi < 6:
+                frame = Image.blend(prev_last, frame, (fi + 1) / 7.0)
+            if fi == n - 1:
+                prev_last = frame.copy()
+
             for (a, b, cimg) in caps:
                 if a <= t < b:
                     frame.paste(cimg, (0, CAPTION_Y), cimg)
                     break
 
-            if prev_last is not None and fi < 6:
-                frame = Image.blend(prev_last, frame, (fi + 1) / 7.0)
             proc.stdin.write(frame.tobytes())
             written += 1
-            if fi == n - 1:
-                prev_last = frame.copy()
         print(f"OK: scene {si+1}/{len(scenes)} ({n} frame, hero={action}, shot={shot}, effect={effect}, camera={cam}, ground_y={gy}, hero_x={hx})")
         t_start = t_end
 
