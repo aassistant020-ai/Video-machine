@@ -14,10 +14,8 @@ W, H, FPS = 1080, 1920, 30
 OUT = "video.mp4"
 CAPTION_Y = 200
 WORDS_PER_CAPTION = 4
-FEET_Y = 1560
-HERO_H = 1150
-SHOT_SCALE = {"wide": 0.75, "medium": 1.0, "close": 1.55}
 BG_ZOOM = 1.35
+DEFAULT_PLACE = {"ground_y": 0.82, "hero_x": 0.5, "hero_h": 0.55}
 
 
 def ease(x):
@@ -83,48 +81,71 @@ def camera_params(cam, p):
     return 1.05 + 0.25 * ease(p), 0.5, 0.5
 
 
-def hero_state(action, t, p, d, shot_scale):
-    bob, rot, flip, sc, cx, fy = 0.0, 0.0, False, 1.0, W / 2, 0.0
+def chunk_words(text, n=4):
+    words = text.split()
+    chunks = [words[k:k + n] for k in range(0, len(words), n)]
+    if len(chunks) > 1 and len(chunks[-1]) <= 1:  # ekla shobdo age-r sathe jure dei
+        chunks[-2] += chunks[-1]
+        chunks.pop()
+    return [" ".join(c) for c in chunks]
+
+
+def prepare_hero(hero0, small_bg, hx, gy):
+    """background-er rong ar alo onujayi hero ke ektu tint kori, edge norom kori"""
+    sw, sh = small_bg.size
+    x0, x1 = int(max(hx - 0.18, 0) * sw), int(min(hx + 0.18, 1) * sw)
+    y0, y1 = int(max(gy - 0.14, 0) * sh), int(min(gy + 0.05, 1) * sh)
+    region = np.array(small_bg.crop((x0, y0, max(x1, x0 + 1), max(y1, y0 + 1))), dtype=np.float32)
+    amb = region.reshape(-1, 3).mean(axis=0) + 1e-3
+    lum = np.array(small_bg, dtype=np.float32).mean() / 255.0
+    cast = amb / amb.mean()
+    f = 1 + 0.35 * (cast - 1)
+    b = float(np.clip(0.62 + 0.75 * lum, 0.72, 1.05))
+    arr = np.array(hero0, dtype=np.float32)
+    arr[:, :, :3] = np.clip(arr[:, :, :3] * f * b, 0, 255)
+    out = Image.fromarray(arr.astype("uint8"), "RGBA")
+    alpha = out.getchannel("A").filter(ImageFilter.GaussianBlur(0.8))
+    out.putalpha(alpha)
+    return out
+
+
+def hero_motion(action, t, d):
+    m = {"scale": 1.0, "u": None, "dv": 0.0, "bob": 0.0, "rot": 0.0, "flip": False}
     breathe = 1 + 0.008 * math.sin(2 * math.pi * t / 2.4)
     sway = 0.8 * math.sin(2 * math.pi * t / 3.1)
-    if action == "none":
-        return None
     if action == "walk_toward":
         k = ease(t / max(d * 0.7, 0.1))
-        sc = 0.55 + 0.45 * k
-        fy = -260 * (1 - k)
+        m["scale"] = 0.7 + 0.3 * k
+        m["dv"] = -0.07 * (1 - k)
         if k < 1:
-            bob = abs(math.sin(2 * math.pi * t * 2.2)) * 18 * sc
-            rot = 1.6 * math.sin(2 * math.pi * t * 1.1)
+            m["bob"] = abs(math.sin(2 * math.pi * t * 2.2)) * 16
+            m["rot"] = 1.6 * math.sin(2 * math.pi * t * 1.1)
         else:
-            rot = sway
-            sc *= breathe
+            m["rot"] = sway
+            m["scale"] *= breathe
     elif action in ("walk_in_left", "walk_in_right"):
         k = ease(t / max(d * 0.55, 0.1))
-        if action == "walk_in_left":
-            cx = -0.2 * W + 0.7 * W * k
-        else:
-            cx = 1.2 * W - 0.7 * W * k
-            flip = True
+        m["u"] = ("L", k) if action == "walk_in_left" else ("R", k)
+        m["flip"] = action == "walk_in_right"
         if k < 1:
-            bob = abs(math.sin(2 * math.pi * t * 2.4)) * 20
-            rot = 1.8 * math.sin(2 * math.pi * t * 1.2)
+            m["bob"] = abs(math.sin(2 * math.pi * t * 2.4)) * 18
+            m["rot"] = 1.8 * math.sin(2 * math.pi * t * 1.2)
         else:
-            rot = sway
-            sc = breathe
+            m["rot"] = sway
+            m["scale"] = breathe
     elif action == "run":
         k = t / max(d, 0.1)
-        cx = -0.2 * W + 1.4 * W * k
-        bob = abs(math.sin(2 * math.pi * t * 3.6)) * 34
-        rot = 4.0
+        m["u"] = ("RUN", k)
+        m["bob"] = abs(math.sin(2 * math.pi * t * 3.6)) * 30
+        m["rot"] = 4.0
     elif action == "surprise":
-        sc = 1 + 0.14 * math.exp(-5 * t)
-        bob = abs(math.sin(min(t, 0.5) * math.pi * 2)) * 70 * math.exp(-4 * t)
-        rot = sway
+        m["scale"] = 1 + 0.14 * math.exp(-5 * t)
+        m["bob"] = abs(math.sin(min(t, 0.5) * math.pi * 2)) * 60 * math.exp(-4 * t)
+        m["rot"] = sway
     else:
-        sc = breathe
-        rot = sway
-    return sc * shot_scale, cx, fy, bob, rot, flip
+        m["scale"] = breathe
+        m["rot"] = sway
+    return m
 
 
 def main():
@@ -155,7 +176,7 @@ def main():
 
     hero0 = Image.open("hero.png").convert("RGBA")
     shadow0 = Image.new("RGBA", (400, 80), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow0).ellipse((20, 20, 380, 60), fill=(0, 0, 0, 110))
+    ImageDraw.Draw(shadow0).ellipse((20, 20, 380, 60), fill=(0, 0, 0, 120))
     shadow0 = shadow0.filter(ImageFilter.GaussianBlur(10))
     vignette = make_vignette()
     beam = make_beam()
@@ -186,24 +207,27 @@ def main():
             print("ERROR: background nei:", img)
             proc.kill()
             sys.exit(1)
-        bg = Image.open(img).convert("RGB")
+        orig = Image.open(img).convert("RGB")
         bw, bh = int(W * BG_ZOOM), int(H * BG_ZOOM)
-        scale = max(bw / bg.width, bh / bg.height)
-        bg = bg.resize((int(bg.width * scale), int(bg.height * scale)), Image.LANCZOS)
-        bg = bg.crop(((bg.width - bw) // 2, (bg.height - bh) // 2,
-                      (bg.width - bw) // 2 + bw, (bg.height - bh) // 2 + bh))
+        scale = max(bw / orig.width, bh / orig.height)
+        rw, rh = int(orig.width * scale), int(orig.height * scale)
+        cropx, cropy = (rw - bw) // 2, (rh - bh) // 2
+        bg = orig.resize((rw, rh), Image.LANCZOS).crop((cropx, cropy, cropx + bw, cropy + bh))
+        small_bg = orig.resize((96, 170), Image.BILINEAR)
 
         action = sc.get("hero", "stand")
         shot = sc.get("shot", "medium")
         effect = sc.get("effect", "none")
         cam = sc.get("camera", "push_in")
-        shot_scale = SHOT_SCALE.get(shot, 1.0)
+        place = dict(DEFAULT_PLACE)
+        place.update(sc.get("place") or {})
+        gy, hx, hfrac = place["ground_y"], place["hero_x"], place["hero_h"]
+        hero_img = prepare_hero(hero0, small_bg, hx, gy) if action != "none" else None
         parts = Particles(effect, si) if effect in ("sparkle", "dust") else None
 
-        words = sc["narration_bn"].split()
-        chunks = [" ".join(words[k:k + WORDS_PER_CAPTION]) for k in range(0, len(words), WORDS_PER_CAPTION)]
-        clen = float(sum(len(c) for c in chunks)) or 1.0
         caps, tt = [], 0.0
+        chunks = chunk_words(sc["narration_bn"], WORDS_PER_CAPTION)
+        clen = float(sum(len(c) for c in chunks)) or 1.0
         for ci, c in enumerate(chunks):
             cd = d * len(c) / clen
             p = f"tmp/cap_{si}_{ci}.png"
@@ -233,23 +257,40 @@ def main():
                 frame.alpha_composite(b)
                 frame = frame.convert("RGB")
 
-            st = hero_state(action, t, p, d, shot_scale)
-            if st is not None:
-                hs, hx, hfy, bob, rot, flip = st
-                hh = int(HERO_H * hs)
-                hw = int(hero0.width * hh / hero0.height)
-                hi = hero0.resize((max(hw, 2), max(hh, 2)), Image.BILINEAR)
-                if flip:
+            if hero_img is not None:
+                m = hero_motion(action, t, d)
+                u = hx
+                if m["u"] is not None:
+                    kind, k = m["u"]
+                    if kind == "L":
+                        u = -0.15 + (hx + 0.15) * k
+                    elif kind == "R":
+                        u = 1.15 - (1.15 - hx) * k
+                    else:
+                        u = -0.2 + 1.4 * k
+                v = gy + m["dv"]
+                # world (background) position -> screen position
+                sx = ((u * rw - cropx) - x0) / vw * W
+                sy = ((v * rh - cropy) - y0) / vh * H
+                if shot == "close":
+                    hh = int(1780 * m["scale"])
+                    sx = W * (0.5 + (hx - 0.5) * 0.4)
+                    sy = 360 + hh
+                else:
+                    hh = int(hfrac * rh * (H / vh) * m["scale"])
+                hh = max(hh, 8)
+                hw = max(int(hero_img.width * hh / hero_img.height), 2)
+                hi = hero_img.resize((hw, hh), Image.BILINEAR)
+                if m["flip"]:
                     hi = hi.transpose(Image.FLIP_LEFT_RIGHT)
-                if abs(rot) > 0.05:
-                    hi = hi.rotate(rot, resample=Image.BICUBIC, expand=True)
-                feet = (360 + hh) if shot == "close" else FEET_Y
-                feet = feet + hfy - bob
+                if abs(m["rot"]) > 0.05:
+                    hi = hi.rotate(m["rot"], resample=Image.BICUBIC, expand=True)
+                feet = sy - m["bob"]
                 if feet < H + 60:
-                    sh_w = int(hw * 1.1)
-                    sh = shadow0.resize((max(sh_w, 2), max(int(sh_w * 0.2), 2)), Image.BILINEAR)
-                    frame.paste(sh, (int(hx - sh.width / 2), int(feet + bob - sh.height / 2)), sh)
-                frame.paste(hi, (int(hx - hi.width / 2), int(feet - hi.height)), hi)
+                    sh_w = max(int(hw * 1.15), 4)
+                    sh = shadow0.resize((sh_w, max(int(sh_w * 0.2), 2)), Image.BILINEAR)
+                    frame.paste(sh, (int(sx - sh.width / 2), int(sy - sh.height / 2)), sh)
+                frame.paste(hi, (int(sx - hi.width / 2), int(feet - hi.height)), hi)
 
             if parts:
                 parts.draw(frame, t)
@@ -270,7 +311,7 @@ def main():
             written += 1
             if fi == n - 1:
                 prev_last = frame.copy()
-        print(f"OK: scene {si+1}/{len(scenes)} ({n} frame, hero={action}, shot={shot}, effect={effect}, camera={cam})")
+        print(f"OK: scene {si+1}/{len(scenes)} ({n} frame, hero={action}, shot={shot}, effect={effect}, camera={cam}, ground_y={gy}, hero_x={hx})")
         t_start = t_end
 
     proc.stdin.close()
