@@ -49,8 +49,14 @@ jobs:
           TAG="video-$DATE"
           gh release delete "$TAG" -y --cleanup-tag || true
           gh release create "$TAG" short.mp4 --title "$(cat title.txt)" --notes-file notes.txt
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           # shudhu shesh 7 ta release rakhi
           gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
+      - name: Phone e notification pathai
+        run: python notify.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
