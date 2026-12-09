@@ -2,13 +2,13 @@ name: Daily video
 on:
   workflow_dispatch:
   schedule:
-    - cron: "30 19 * * *"   # roj 1:00 AM (IST) e shuru
+    - cron: "30 4 * * *"   # roj 10:00 AM (IST) e shuru (04:30 UTC)
 permissions:
   contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,11 +52,47 @@ jobs:
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           # shudhu shesh 7 ta release rakhi
           gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
+      - name: Save story history (jate golpo repeat na hoy)
+        run: |
+          git config user.name "video-machine"
+          git config user.email "bot@users.noreply.github.com"
+          git add story_history.json
+          git commit -m "story history" || echo "nothing to commit"
+          git push
       - name: Phone e notification pathai
-        run: python notify.py
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          AUTO_UPLOAD: ${{ vars.AUTO_UPLOAD }}
+        run: |
+          # auto upload chalu thakle notification-e Upload button debo na (dubar upload na hoy)
+          if [ "$AUTO_UPLOAD" = "true" ]; then export MAKE_WEBHOOK_URL=""; fi
+          python notify.py
+      - name: 11:58 AM (IST) porjonto opekkha (auto upload chalu thakle)
+        if: ${{ vars.AUTO_UPLOAD == 'true' }}
+        run: |
+          TARGET=$(TZ=Asia/Kolkata date -d "today 11:58" +%s)
+          NOW=$(date +%s)
+          if [ "$TARGET" -gt "$NOW" ]; then
+            echo "Opekkha: $((TARGET-NOW)) second"
+            sleep $((TARGET-NOW))
+          else
+            echo "Somoy hoye geche, ekhoni upload"
+          fi
+      - name: Auto upload (Make webhook)
+        if: ${{ vars.AUTO_UPLOAD == 'true' }}
+        env:
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+        run: |
+          curl -fsS -X POST -H "Content-Type: application/json" -d "{\"tag\":\"$RELEASE_TAG\"}" "$MAKE_WEBHOOK_URL"
+      - name: Fail hole phone e janai
+        if: ${{ failure() }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            curl -s -H "Title: Daily video FAILED" -H "Priority: high" -d "Aj video toiri hoyni. GitHub Actions e log dekho." "https://ntfy.sh/$NTFY_TOPIC" || true
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
