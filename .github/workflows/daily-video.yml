@@ -64,12 +64,13 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           AUTO_UPLOAD: ${{ vars.AUTO_UPLOAD }}
+          EVENT: ${{ github.event_name }}
         run: |
-          # auto upload chalu thakle notification-e Upload button debo na (dubar upload na hoy)
-          if [ "$AUTO_UPLOAD" = "true" ]; then export MAKE_WEBHOOK_URL=""; fi
+          # roj-er schedule run e auto upload hoy, tai button debo na. Hat diye chalale button thakbe.
+          if [ "$AUTO_UPLOAD" = "true" ] && [ "$EVENT" = "schedule" ]; then export MAKE_WEBHOOK_URL=""; fi
           python notify.py
-      - name: 11:58 AM (IST) porjonto opekkha (auto upload chalu thakle)
-        if: ${{ vars.AUTO_UPLOAD == 'true' }}
+      - name: 11:58 AM (IST) porjonto opekkha (shudhu roj-er schedule run e)
+        if: ${{ vars.AUTO_UPLOAD == 'true' && github.event_name == 'schedule' }}
         run: |
           TARGET=$(TZ=Asia/Kolkata date -d "today 11:58" +%s)
           NOW=$(date +%s)
@@ -79,8 +80,8 @@ jobs:
           else
             echo "Somoy hoye geche, ekhoni upload"
           fi
-      - name: Auto upload (Make webhook)
-        if: ${{ vars.AUTO_UPLOAD == 'true' }}
+      - name: Auto upload (Make webhook, shudhu roj-er schedule run e)
+        if: ${{ vars.AUTO_UPLOAD == 'true' && github.event_name == 'schedule' }}
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
