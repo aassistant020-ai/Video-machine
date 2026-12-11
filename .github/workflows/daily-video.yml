@@ -31,9 +31,13 @@ jobs:
       - run: python voice.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - run: python backgrounds.py
+      - name: Background chhobi (Pollinations, nahole Cloudflare free)
+        timeout-minutes: 40
+        run: python backgrounds.py
         env:
           POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: python placement.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -41,14 +45,21 @@ jobs:
       - run: python audio_fx.py
       - run: python make_upload.py
       - run: python make_meta.py
-      - name: Publish release (Make eta theke video nibe)
+      - name: Publish release (upload tool eta theke video nibe)
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
         run: |
-          DATE=$(TZ=Asia/Kolkata date +%F)
-          TAG="video-$DATE"
+          if [ "$EVENT" = "schedule" ]; then
+            TAG="video-$(TZ=Asia/Kolkata date +%F)"
+            DRAFT=""
+          else
+            # hat diye chalale draft hoy, tai RSS/Zapier/Make eta upload korbe na
+            TAG="manual-$(TZ=Asia/Kolkata date +%F-%H%M)"
+            DRAFT="--draft"
+          fi
           gh release delete "$TAG" -y --cleanup-tag || true
-          gh release create "$TAG" short.mp4 --title "$(cat title.txt)" --notes-file notes.txt
+          gh release create "$TAG" short.mp4 $DRAFT --title "$(cat title.txt)" --notes-file notes.txt
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           # shudhu shesh 7 ta release rakhi
           gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
