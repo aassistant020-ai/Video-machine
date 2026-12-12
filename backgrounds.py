@@ -73,6 +73,19 @@ def pollinations(prompt, path, seed, use_key, use_model):
         raise RuntimeError(f"HTTP {r.status_code} {body}")
     with open(path, "wb") as f:
         f.write(r.content)
+    if not (use_key and POLL_KEY):
+        strip_watermark(path)  # anonymous mode e "pollinations.ai" lekha thake, seta kete dei
+
+
+def strip_watermark(path):
+    """niche theke 6% kete (ekhane watermark thake), tarpor ager size-e boro kori"""
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    new_h = int(h * 0.94)
+    new_w = int(new_h * w / h)
+    x0 = (w - new_w) // 2
+    im = im.crop((x0, 0, x0 + new_w, new_h)).resize((w, h), Image.LANCZOS)
+    im.save(path, "JPEG", quality=92)
 
 
 def short_prompt(prompt, words=55):
