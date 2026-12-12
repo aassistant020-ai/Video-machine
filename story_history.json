@@ -24,5 +24,18 @@
    "tone": "an exciting rescue",
    "palette": "cold blue moonlight with silver mist"
   }
+ },
+ {
+  "date": "2026-12-12",
+  "title": "সোনার ধানের নদী",
+  "brief": {
+   "setting": "a rice-field village with a giant sleeping scarecrow robot",
+   "goal": "cross a collapsing bridge to reach people who are trapped",
+   "danger": "rising floodwater",
+   "friend": "a clever fox spirit",
+   "tool": "a mirror",
+   "tone": "a clever puzzle that he solves by thinking",
+   "palette": "amber desert daylight with long shadows"
+  }
  }
 ]
