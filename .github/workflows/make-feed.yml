@@ -1,0 +1,29 @@
+name: Make feed
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Sobcheye notun release theke data ani
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --json tagName --jq .tagName)
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          gh release download "$TAG" --pattern short.mp4
+          gh release view "$TAG" --json name --jq .name > title.txt
+          gh release view "$TAG" --json body --jq .body > notes.txt
+      - run: python make_feed.py
+      - name: Save feed
+        run: |
+          git config user.name "video-machine"
+          git config user.email "bot@users.noreply.github.com"
+          git add feed.xml
+          git commit -m "feed" || echo "nothing to commit"
+          git push
