@@ -63,12 +63,16 @@ jobs:
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           # shudhu shesh 7 ta release rakhi
           gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
-      - name: Save story history (jate golpo repeat na hoy)
+      - name: Feed update (Zapier eta theke video nibe, shudhu roj-er schedule run e)
+        if: ${{ github.event_name == 'schedule' }}
+        run: python make_feed.py
+      - name: Save story history ar feed
         run: |
           git config user.name "video-machine"
           git config user.email "bot@users.noreply.github.com"
           git add story_history.json
-          git commit -m "story history" || echo "nothing to commit"
+          if [ -f feed.xml ]; then git add feed.xml; fi
+          git commit -m "story history and feed" || echo "nothing to commit"
           git push
       - name: Phone e notification pathai
         env:
