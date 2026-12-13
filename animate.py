@@ -12,7 +12,7 @@ from video import load_font, make_caption_png, duration, find_audio
 
 W, H, FPS = 1080, 1920, 30
 OUT = "video.mp4"
-CAPTION_Y = 200
+CAPTION_Y = 1480
 WORDS_PER_CAPTION = 4
 BG_ZOOM = 1.35
 DEFAULT_PLACE = {"ground_y": 0.82, "hero_x": 0.5, "hero_h": 0.55}
