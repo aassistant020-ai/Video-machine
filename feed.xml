@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss version="2.0">
+  <channel>
+    <title>Rocky Adventure Shorts</title>
+    <link>https://github.com/aassistant020-ai/Video-machine</link>
+    <description>Daily AI animated adventure Shorts</description>
+    <item>
+      <title>জোনাকির গান ও পাথরের কথা #Shorts</title>
+      <link>https://github.com/aassistant020-ai/Video-machine/releases/download/video-2026-12-13/short.mp4</link>
+      <guid isPermaLink="false">video-2026-12-13</guid>
+      <pubDate>Sun, 13 Dec 2026 21:34:23 +0530</pubDate>
+      <description>রকির সুন্দরবনে জোনাকির আলোয় রাত কেটেছে। সে এক অদ্ভুত সমস্যার সমাধান করেছে।
+
+#shorts #adventure #bengalistory #animation
+
+AI-generated animated adventure story.</description>
+      <enclosure url="https://github.com/aassistant020-ai/Video-machine/releases/download/video-2026-12-13/short.mp4" length="4751398" type="video/mp4" />
+    </item>
+  </channel>
+</rss>
