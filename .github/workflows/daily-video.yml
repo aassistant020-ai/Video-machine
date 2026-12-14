@@ -2,7 +2,7 @@ name: Daily video
 on:
   workflow_dispatch:
   schedule:
-    - cron: "30 4 * * *"   # roj 10:00 AM (IST) e shuru (04:30 UTC)
+    - cron: "37 3 * * *"   # roj prai 9:07 AM (IST) e shuru (03:37 UTC), jate 12:00-er age ready hoy
 permissions:
   contents: write
 jobs:
@@ -63,6 +63,17 @@ jobs:
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           # shudhu shesh 7 ta release rakhi
           gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
+      - name: 11:55 AM (IST) porjonto opekkha (jate Zapier 12:00-er kache upload kore)
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          TARGET=$(TZ=Asia/Kolkata date -d "today 11:55" +%s)
+          NOW=$(date +%s)
+          if [ "$TARGET" -gt "$NOW" ]; then
+            echo "Opekkha: $((TARGET-NOW)) second"
+            sleep $((TARGET-NOW))
+          else
+            echo "Somoy hoye geche, ekhoni feed update"
+          fi
       - name: Feed update (Zapier eta theke video nibe, shudhu roj-er schedule run e)
         if: ${{ github.event_name == 'schedule' }}
         run: python make_feed.py
