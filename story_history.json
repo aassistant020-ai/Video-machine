@@ -128,5 +128,18 @@
    "tone": "full of magical wonder",
    "palette": "deep teal underwater light with glowing blue creatures"
   }
+ },
+ {
+  "date": "2026-12-21",
+  "title": "বালুচরের ডাক",
+  "brief": {
+   "setting": "a Rajasthan desert with a half-buried ancient fort",
+   "goal": "deliver an important message before the sun rises",
+   "danger": "a giant whirlpool",
+   "friend": "a small rusty robot",
+   "tool": "a fishing net",
+   "tone": "warm and emotional about friendship",
+   "palette": "stormy grey sky with sudden bright lightning"
+  }
  }
 ]
