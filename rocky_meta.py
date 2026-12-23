@@ -13,8 +13,7 @@ FONT = "/usr/share/fonts/truetype/noto/NotoSansBengali-Bold.ttf"
 BASE_TAGS = ["rocky", "bangla cartoon", "bengali cartoon story",
              "cartoon golpo", "moral story bangla", "kids story",
              "animated story", "rocky bangla cartoon"]
-BASE_HASHTAGS = ["#Rocky", "#BanglaCartoon", "#CartoonGolpo",
-                 "#MoralStory", "#BengaliStory"]
+BASE_HASHTAGS = ["#Rocky", "#BanglaCartoon", "#CartoonGolpo"]  # viral: 3 hashtag
 
 
 def _font(sz):
@@ -30,12 +29,9 @@ def build_meta(story, kind="short", chapters=None):
     """chapters: [(seconds, chapter_name)] for long videos."""
     emoji = story.get("emoji", "🌿")
     title_core = story["title_bn"].strip()
-    if kind == "short":
-        title = f"{emoji} {title_core} | Rocky #Shorts"
-        hashtags = ["#Shorts"] + BASE_HASHTAGS
-    else:
-        title = f"{emoji} {title_core} | Rocky Bangla Cartoon Golpo"
-        hashtags = BASE_HASHTAGS + ["#LongVideo", "#BanglaGolpo"]
+    from viral_plan import viral_title
+    title = viral_title(title_core, emoji, kind)
+    hashtags = (["#Shorts"] + BASE_HASHTAGS) if kind == "short" else BASE_HASHTAGS
     if len(title) > 100:
         title = title[:100].rstrip()
 
@@ -50,6 +46,8 @@ def build_meta(story, kind="short", chapters=None):
               "প্রতিদিন নতুন Rocky Bangla cartoon golpo পেতে "
               "Rocky Bangla Cartoon চ্যানেলটি Subscribe করে পাশে থাকো! ❤️",
               "",
+              "Playlist: Rocky Shorts | Rocky Long Golpo",
+              "",
               " ".join(hashtags),
               "",
               "AI-generated animated cartoon story."]
@@ -57,7 +55,9 @@ def build_meta(story, kind="short", chapters=None):
     tags = list(BASE_TAGS)
     if kind == "short":
         tags = ["shorts"] + tags
+    from viral_plan import pinned_comment as _pinned
     return {"title": title, "description": description, "tags": tags,
+            "pinned_comment": _pinned(),
             "hashtags": hashtags, "thumb_text": story["thumb_text"],
             "kind": kind, "story_id": story.get("id", "")}
 
@@ -126,7 +126,8 @@ def write_meta_files(story, kind="short", chapters=None, out_dir="."):
         print("WARN thumbnail fail:", str(e)[:150])
         meta["thumbnail"] = ""
     files = {"title.txt": meta["title"], "notes.txt": meta["description"],
-             "tags.txt": "\n".join(meta["tags"])}
+             "tags.txt": "\n".join(meta["tags"]),
+             "pinned_comment.txt": meta.get("pinned_comment", "")}
     for name, content in files.items():
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
             f.write(content)

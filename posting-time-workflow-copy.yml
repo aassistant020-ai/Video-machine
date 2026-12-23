@@ -1,0 +1,14 @@
+# Rocky posting time (viral plan) — COPY, active na.
+# Shorts: roj 9:07 AM IST (cron 37 3 UTC, ekhonkar daily workflow-te ache;
+# 2 saptah data dekhe 7:07 AM / 5 PM test). Long: Robibar+Budhbar 10 AM IST.
+# Long schedule lagate chaile weekly-long workflow-e ei cron jog hobe:
+#   schedule:
+#     - cron: "30 4 * * 0,3"   # 10:00 IST Sun+Wed
+name: Rocky posting time reference
+on:
+  workflow_dispatch:
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Reference copy only - schedule ekhan theke cholbe na"
