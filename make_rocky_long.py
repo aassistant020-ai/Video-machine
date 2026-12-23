@@ -179,7 +179,7 @@ def fetch_image(prompt, path, seed, deadline):
     return False
 
 
-def fetch_images(work, offline=False, deadline_min=35):
+def fetch_images(work, offline=False, deadline_min=55):
     os.makedirs(f"{work}/images", exist_ok=True)
     paths, real = [], 0
     deadline = time.time() + deadline_min * 60
@@ -228,7 +228,7 @@ def make_voice(work):
             # gTTS onek slow (~100 wpm); atempo diye 9-10 min-e rakhi
             tmp = p + ".tmp.mp3"
             subprocess.run(["ffmpeg", "-y", "-i", p, "-filter:a",
-                            "atempo=1.25", tmp], capture_output=True)
+                            "atempo=1.45", tmp], capture_output=True)
             if os.path.exists(tmp) and os.path.getsize(tmp) > 1000:
                 os.replace(tmp, p)
         print("OK: gTTS voice")
