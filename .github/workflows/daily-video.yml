@@ -11,7 +11,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,22 +19,11 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements.txt
-      - name: Cache Blender tarball
-        uses: actions/cache@v4
-        with:
-          path: ~/blender
-          key: blender-4.2.9-linux-x64
-      - name: Install tools + Blender (tarball cache)
+      - name: Install tools
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends ffmpeg xvfb libraqm0 libfribidi0 libharfbuzz0b libegl1 libegl1-mesa libglx-mesa0 librender1 libxext6 libsm6 libxfixes3
+          sudo apt-get install -y --no-install-recommends ffmpeg libraqm0 libfribidi0 libharfbuzz0b fonts-noto-core
           pip install -r requirements.txt
-          if [ ! -x "$HOME/blender/blender" ]; then
-            mkdir -p "$HOME/blender"
-            curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz -o /tmp/blender-4.2.9-linux-x64.tar.xz
-            tar -xJf /tmp/blender-4.2.9-linux-x64.tar.xz -C "$HOME/blender" --strip-components=1
-          fi
-          "$HOME/blender/blender" --version
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - run: python story3.py
@@ -43,9 +32,11 @@ jobs:
       - run: python voice.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - name: Render Rocky 3D cartoon
-        timeout-minutes: 120
-        run: xvfb-run -a "$HOME/blender/blender" -b -P render_rocky3d.py && ls -lh raw3d.mp4
+      - name: Render Rocky 3D cartoon story
+        timeout-minutes: 45
+        env:
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+        run: python make_rocky_video.py && ls -lh rocky_raw.mp4
       - name: Bengali caption + voice mux
         run: python add_captions.py
       - run: python audio_fx.py
