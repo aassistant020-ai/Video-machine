@@ -63,6 +63,77 @@ class AnimatedLongTest(unittest.TestCase):
             self.assertIn(scene, anim.BGS)
             self.assertIn(speaker, ("narr", "rocky", "old"))
 
+    def test_long_bank_three_stories(self):
+        self.assertEqual(len(stories.LONG_STORIES), 3)
+        # Existing story first + backward-compat alias, unchanged.
+        self.assertEqual(stories.LONG_STORIES[0]["id"], "nodir-gaan-long")
+        self.assertIs(stories.LONG_STORY, stories.LONG_STORIES[0])
+        ids = [s["id"] for s in stories.LONG_STORIES]
+        self.assertEqual(len(set(ids)), 3)
+        for story in stories.LONG_STORIES:
+            self.assertTrue(54 <= len(story["lines"]) <= 60, story["id"])
+            dur = stories.LONG_SLOT * len(story["lines"])
+            self.assertTrue(510 <= dur <= 600, (story["id"], dur))  # 8.5-10m
+            self.assertEqual(len(story["line_chapters"]),
+                             len(story["lines"]))
+            chapters = []
+            for ch in story["line_chapters"]:
+                if not chapters or chapters[-1] != ch:
+                    chapters.append(ch)
+            self.assertEqual(
+                chapters,
+                ["hook", "problem", "journey", "climax", "moral"],
+                story["id"])
+            self.assertEqual(story["chapters"], chapters)
+            self.assertEqual(set(story["chapter_titles"]), set(chapters))
+            for field in ("title_bn", "thumb_text", "summary_bn",
+                          "moral_bn", "emoji"):
+                self.assertTrue(story[field].strip(), (story["id"], field))
+            self.assertTrue(2 <= len(story["thumb_text"].split()) <= 5)
+            for scene, speaker, text in story["lines"]:
+                self.assertIn(scene, anim.BGS)
+                self.assertIn(speaker, ("narr", "rocky", "old"))
+                self.assertTrue(text.strip())
+
+    def test_new_long_story_line_lengths(self):
+        # Notun 2 story: prottek line voice-e ~9-10s (140-200 char).
+        for story in stories.LONG_STORIES[1:]:
+            for _scene, _speaker, text in story["lines"]:
+                self.assertTrue(140 <= len(text) <= 200,
+                                (story["id"], len(text), text))
+
+    def test_pick_long_weekly_rotation(self):
+        import datetime
+        mon = datetime.date(2026, 12, 21)  # Monday
+        self.assertEqual(mon.isoweekday(), 1)
+        week = [stories.pick_long(mon + datetime.timedelta(days=i))["id"]
+                for i in range(7)]  # Mon-Sun: same story
+        self.assertEqual(len(set(week)), 1)
+        cycle = [stories.pick_long(mon + datetime.timedelta(days=7 * i))["id"]
+                 for i in range(3)]  # porer 2 week: alada story
+        self.assertEqual(len(set(cycle)), 3)
+        self.assertEqual(
+            stories.pick_long(mon + datetime.timedelta(days=21))["id"],
+            cycle[0])  # 3 week por cycle abar shuru
+
+    def test_long_mode_env_index_and_rotation(self):
+        import json
+        from unittest import mock
+        for env, want in (({"ROCKY_LONG_INDEX": "1"}, "shukno-pukur-long"),
+                          ({"ROCKY_LONG_INDEX": "5"}, "bhanga-nouka-long"),
+                          ({}, stories.pick_long()["id"])):
+            with tempfile.TemporaryDirectory() as td:
+                argv = ["make_rocky_animated.py", "--mode", "long",
+                        "--dry-plan", "--meta-dir", td]
+                with mock.patch.dict(os.environ, env, clear=False), \
+                        mock.patch.object(sys, "argv", argv):
+                    if not env:
+                        os.environ.pop("ROCKY_LONG_INDEX", None)
+                    anim.main()
+                with open(os.path.join(td, "story.json"),
+                          encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["story_id"], want)
+
     def test_landscape_frame(self):
         story = stories.LONG_STORY
         lines = stories.line_times(story["lines"], stories.LONG_SLOT)

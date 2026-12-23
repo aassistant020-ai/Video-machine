@@ -3,7 +3,8 @@
 cartoon, characters act + dialogue, NO burned captions, good Bengali voice.
 Modes:
   --mode short   720x1280 vertical, ~59s, daily story rotation, meta+thumbnail
-  --mode long    1280x720, ~9:30, chapters, meta+thumbnail (schedule alada)
+  --mode long    1280x720, ~9-9:30, chapters, meta+thumbnail, weekly
+                 story rotation (ROCKY_LONG_INDEX diye override)
   --mode sample  1280x720, 60s fixed sample story (default, ager moto)
 Voice: edge-tts Bengali natural (Rocky young / dadu old / narrator calm),
 else Muse tts CLI if present, else gTTS last fallback.
@@ -537,7 +538,10 @@ def main():
         out = a.out or "final.mp4"
         chapters = None
     elif a.mode == "long":
-        story = stories.LONG_STORY
+        # Weekly rotation; ROCKY_LONG_INDEX thakle sei story-i (test/debug).
+        idx = os.environ.get("ROCKY_LONG_INDEX")
+        story = (stories.LONG_STORIES[int(idx) % len(stories.LONG_STORIES)]
+                 if idx not in (None, "") else stories.pick_long())
         lines = stories.line_times(story["lines"], stories.LONG_SLOT)
         dur = stories.LONG_SLOT * len(lines)
         out = a.out or "rocky_long_animated.mp4"
