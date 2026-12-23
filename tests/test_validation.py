@@ -14,10 +14,12 @@ class TestValidation(unittest.TestCase):
         d=parse_story_json(json.dumps(story()))
         self.assertEqual(d["scenes"][0]["type"],"hero")
         self.assertTrue(all(s["effect"]=="none" for s in d["scenes"]))
-    def test_hero_cap(self):
-        s=story(); [sc.update(type="hero",hero="stand") for sc in s["scenes"]]
+    def test_hero_majority_world_cap(self):
+        # 3D-cartoon pipeline: Rocky most scene-e, world max 2
+        s=story(); [sc.update(type="world",hero="none") for sc in s["scenes"]]
         d=validate_story(s)
-        self.assertLessEqual(sum(sc["type"]=="hero" for sc in d["scenes"]),2)
+        self.assertLessEqual(sum(sc["type"]=="world" for sc in d["scenes"]),2)
+        self.assertEqual(d["scenes"][0]["type"],"hero")
     def test_bad_narration(self):
         with self.assertRaises(ValueError): validate_narrations([{"narration_bn":"x"}]*7)
         with self.assertRaises(ValueError): validate_narrations([])

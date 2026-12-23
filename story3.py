@@ -120,8 +120,10 @@ def pick_brief(history):
 
 BASE_PROMPT = """
 You are a scriptwriter and storyboard artist for a YouTube Shorts animated adventure series.
-Hero: HERO_NAME, a brave young explorer. He wears an olive green utility jacket and a black t-shirt.
-Write his name in Bengali script as রকি.
+Hero: HERO_NAME, a cute chibi 3D cartoon boy explorer (Pixar-style animated movie look,
+NOT a photograph, NOT 2D). He always wears an olive green utility jacket over a black
+t-shirt, a brown backpack, and holds a round brass compass. Write his name in Bengali
+script as রকি.
 
 Write ONE brand new, original adventure story that follows THIS creative brief exactly:
 - Setting: {setting}
@@ -136,7 +138,10 @@ Important: do NOT write the usual story of a hidden temple, a stone door, a gold
 ancient gate, and do not make a compass the solution, unless the brief says so.
 Make the story feel completely different from the recent stories listed here: {recent}
 The story must have: a clear goal, a danger, a clever or kind solution, a satisfying ending
-(a small surprise or twist is welcome).
+(a small surprise or twist is welcome), and a clear kind moral in the last scene
+(helping others, honesty, courage or friendship - said simply, not preachy).
+Include at least one short spoken dialogue line from Rocky himself in the narration,
+like: রকি বলল, "ভয় পেয়ো না, আমি আছি!"
 Every scene must SHOW what its narration says.
 
 Rules:
@@ -144,27 +149,19 @@ Rules:
 - Total narration about 100 to 130 words (45 to 60 seconds)
 - 7 to 9 scenes
 - type: every scene has exactly one type:
-  "world"  = nothing human. A place, creature, monster, magic, weather or event is the star.
-  "action" = shows what HERO_NAME DOES with his hands or body (for example holding up the tool,
-             grabbing something, climbing, running through danger, stepping through an opening).
-             Use it for EVERY moment where he handles an object or enters or leaves a place.
-             It is shown as a close-up of his hands and sleeve, or as a view of his back.
-             His face is never visible.
-  "hero"   = a standing cut-out of HERO_NAME is pasted on the picture. Use it ONLY for the
-             moment he arrives, stands and looks around, gets surprised, or runs. Maximum 2
-             scenes of this type, and never for a moment where he handles an object.
+  "hero"   = Rocky is clearly visible full-body in the 3D cartoon scene, doing the
+             story action (arriving, running, helping, celebrating). Use for MOST scenes.
+  "action" = close-up of Rocky doing something with his hands/body (holding the tool,
+             climbing, grabbing, opening). His face may be partly visible.
+  "world"  = establishing or creature/danger scene where the place or creature is the
+             star and Rocky is small at the edge looking in wonder. Maximum 2 scenes.
 - hero: for type "hero" choose one of walk_toward, walk_in_left, walk_in_right, stand, run,
   surprise. For type "world" and "action" always "none".
-- image_prompt_en: English description of the picture of that scene. Always include the
-  colour palette and lighting from the brief.
-  type world: empty uninhabited scene, no human at all, a dramatic close or low-angle view
-  where the star (monster, creature, magic, place) fills most of the picture.
-  type action: a cinematic close-up of the action, with an olive green jacket sleeve and black
-  wristwatch on the arm, or a view from behind of an explorer with a dark backpack. Only one
-  person, never show a face.
-  type hero: show the place with a clear flat open walkable ground in the lower third,
-  keep the center-bottom ground empty, no human, main subject to one side or in the distance.
-- shot: wide, medium or close (only for type hero; close = big face view, max 1 time)
+- image_prompt_en: English description of the 3D cartoon picture of that scene. Describe
+  what Rocky is DOING and his expression, the friend/creature, the danger or place, and
+  always include the colour palette and lighting from the brief. Never say "no people",
+  "empty scene" or "face not visible" - Rocky must be in the picture.
+- shot: wide, medium or close (close = big face view, max 1 time)
 - effect: one of none, sparkle, dust, shake, flash, light_beam
   (use shake for heavy things or monsters, flash or sparkle for magic, light_beam for glowing light)
 - camera: one of push_in, pull_out, pan_left, pan_right

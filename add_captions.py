@@ -1,4 +1,5 @@
-"""Burn Bengali captions + voice onto raw3d.mp4 -> video.mp4 (720x1280).
+"""Burn Bengali captions + voice onto rocky_raw.mp4 -> video.mp4 (720x1280).
+Input path as argv[1] (default rocky_raw.mp4, falls back to legacy raw3d.mp4).
 
 Caption PNGs via Pillow+raqm (video.py helpers) so Bengali shaping is
 correct - Blender text would break conjuncts. Timing from rocky3d_plan.
@@ -35,8 +36,10 @@ def caption_events(plan):
 
 
 def main():
-    if not os.path.exists("raw3d.mp4"):
-        print("ERROR: raw3d.mp4 nei, age render_rocky3d chalao")
+    src = sys.argv[1] if len(sys.argv) > 1 else (
+        "rocky_raw.mp4" if os.path.exists("rocky_raw.mp4") else "raw3d.mp4")
+    if not os.path.exists(src):
+        print(f"ERROR: {src} nei, age make_rocky_video chalao")
         sys.exit(1)
     story = json.load(open("story.json", encoding="utf-8"))
     audio = find_audio()
@@ -45,7 +48,7 @@ def main():
     events = caption_events(plan)
     os.makedirs("tmp/caps", exist_ok=True)
     font = load_font(44)
-    inputs = ["-i", "raw3d.mp4", "-i", audio]
+    inputs = ["-i", src, "-i", audio]
     filters = [f"[0:v]scale={W}:{H}:flags=lanczos,fps=24[v0]"]
     for i, (t0, t1, text) in enumerate(events):
         path = f"tmp/caps/cap_{i:03d}.png"
@@ -54,6 +57,15 @@ def main():
         filters.append(f"[{i+2}:v]scale=720:-1[cap{i}]")
         filters.append(
             f"[v{i}][cap{i}]overlay=(W-w)/2:H-h-110:enable='between(t,{t0:.2f},{t1:.2f})'[v{i+1}]")
+    title = str(story.get("title_bn") or "").strip()
+    if title:
+        tpath = "tmp/caps/title.png"
+        make_caption_png(title, tpath, load_font(40), maxw=640)
+        inputs += ["-i", tpath]
+        ti = len(events) + 2
+        filters.append(f"[{ti}:v]scale=720:-1[title]")
+        filters.append(f"[v{len(events)}][title]overlay=(W-w)/2:70:enable='between(t,0,2.5)'[v{len(events)+1}]")
+        events = events + [None]  # map index shift only
     filters.append("[1:a]loudnorm=I=-16:TP=-2:LRA=11,aresample=44100[aud]")
     cmd = (["ffmpeg", "-y"] + inputs +
            ["-filter_complex", ";".join(filters),

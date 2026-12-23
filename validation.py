@@ -52,25 +52,26 @@ def validate_story(data):
     scenes = data.get("scenes")
     validate_narrations(scenes)
     scenes = [dict(s) for s in scenes]
-    hero_count = close_count = 0
+    hero_count = world_count = close_count = 0
     for sc in scenes:
         sc["narration_bn"] = str(sc["narration_bn"]).strip()
         sc["image_prompt_en"] = str(sc.get("image_prompt_en") or "adventure scene").strip()[:1000]
         for k, allowed in ALLOWED.items():
             if sc.get(k) not in allowed:
                 sc[k] = DEFAULT[k]
+        # 3D-cartoon pipeline: Rocky visible in most scenes; world max 2
+        if sc["type"] == "world":
+            world_count += 1
+            if world_count > 2: sc["type"] = "hero"
         if sc["type"] == "hero":
             if sc["hero"] == "none": sc["hero"] = "stand"
             hero_count += 1
-            if hero_count > 2: sc["type"], sc["hero"] = "world", "none"
         else:
             sc["hero"] = "none"
-        if sc["type"] != "hero":
-            sc["shot"] = "wide"
-        elif sc["shot"] == "close":
+        if sc["shot"] == "close":
             close_count += 1
             if close_count > 1: sc["shot"] = "medium"
-    if hero_count == 0:
+    if scenes[0]["type"] != "hero":  # opening scene-e Rocky thakbei
         scenes[0].update(type="hero", hero="walk_toward", shot="medium")
     data["scenes"] = scenes
     return data
