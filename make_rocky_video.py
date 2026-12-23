@@ -26,7 +26,7 @@ import time
 
 from PIL import Image, ImageDraw
 
-from rocky3d_plan import SET_COLORS, build_plan, detect_set
+from rocky3d_plan import SET_COLORS, build_plan, detect_set, target_total
 from video import duration, find_audio
 
 W, H, FPS = 720, 1280, 24
@@ -191,7 +191,7 @@ def main():
         sys.exit(1)
     story = json.load(open("story.json", encoding="utf-8"))
     scenes = story["scenes"]
-    total = args.seconds or (duration(find_audio()) + 0.6)
+    total = args.seconds or target_total(duration(find_audio()))
     plan = build_plan(story, total)
     images = fetch_images(scenes, offline=args.offline or os.environ.get("ROCKY_OFFLINE") == "1")
     render(scenes, plan, images, out=args.out)

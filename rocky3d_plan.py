@@ -8,6 +8,11 @@ import json
 import os
 
 FPS = 20
+TARGET_SECONDS = 59.0  # Alex: video ~60s (58-60)
+
+def target_total(audio_duration):
+    """Total video seconds: hold scenes to 59s, never cut voice."""
+    return max(TARGET_SECONDS, float(audio_duration) + 0.6)
 
 SET_KEYWORDS = [
     ("volcano", ["volcano", "lava", "volcanic"]),

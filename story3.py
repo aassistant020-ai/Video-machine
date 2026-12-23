@@ -146,8 +146,8 @@ Every scene must SHOW what its narration says.
 
 Rules:
 - Narration language: Bengali (Bangla script), simple spoken style, short sentences
-- Total narration about 100 to 130 words (45 to 60 seconds)
-- 7 to 9 scenes
+- Total narration about 125 to 140 words, so the spoken video is 58 to 60 seconds. Do not write less.
+- 8 to 9 scenes
 - type: every scene has exactly one type:
   "hero"   = Rocky is clearly visible full-body in the 3D cartoon scene, doing the
              story action (arriving, running, helping, celebrating). Use for MOST scenes.

@@ -46,3 +46,18 @@ class TestRocky3DCartoon(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestSixtySecondTarget(unittest.TestCase):
+    def test_target_total_holds_to_59_never_cuts_voice(self):
+        from rocky3d_plan import TARGET_SECONDS, target_total, build_plan
+        self.assertEqual(TARGET_SECONDS, 59.0)
+        self.assertEqual(target_total(45), 59.0)      # short voice -> scene hold
+        self.assertEqual(target_total(58), 59.0)
+        self.assertAlmostEqual(target_total(62), 62.6)  # long voice never cut
+        plan = build_plan({"title_bn": "t", "scenes": [scene() for _ in range(8)]}, target_total(45))
+        self.assertAlmostEqual(plan["total_duration"], 59.0)
+        self.assertAlmostEqual(sum(s["duration"] for s in plan["scenes"]), 59.0, places=2)
+    def test_story_prompt_asks_58_60s(self):
+        src = open(os.path.join(os.path.dirname(__file__), "..", "story3.py")).read()
+        self.assertIn("125 to 140 words", src)
+        self.assertIn("58 to 60 seconds", src)

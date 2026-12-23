@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-from rocky3d_plan import build_plan
+from rocky3d_plan import build_plan, target_total
 from video import duration, find_audio, load_font, make_caption_png
 
 W, H = 720, 1280
@@ -43,7 +43,7 @@ def main():
         sys.exit(1)
     story = json.load(open("story.json", encoding="utf-8"))
     audio = find_audio()
-    total = duration(audio) + 0.6
+    total = target_total(duration(audio))
     plan = build_plan(story, total)
     events = caption_events(plan)
     os.makedirs("tmp/caps", exist_ok=True)
@@ -66,7 +66,7 @@ def main():
         filters.append(f"[{ti}:v]scale=720:-1[title]")
         filters.append(f"[v{len(events)}][title]overlay=(W-w)/2:70:enable='between(t,0,2.5)'[v{len(events)+1}]")
         events = events + [None]  # map index shift only
-    filters.append("[1:a]loudnorm=I=-16:TP=-2:LRA=11,aresample=44100[aud]")
+    filters.append(f"[1:a]apad=whole_dur={total:.2f},loudnorm=I=-16:TP=-2:LRA=11,aresample=44100[aud]")
     cmd = (["ffmpeg", "-y"] + inputs +
            ["-filter_complex", ";".join(filters),
             "-map", f"[v{len(events)}]", "-map", "[aud]",
