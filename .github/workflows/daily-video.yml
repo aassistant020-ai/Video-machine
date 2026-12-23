@@ -5,6 +5,9 @@ on:
     - cron: "37 3 * * *"   # roj prai 9:07 AM (IST) e shuru (03:37 UTC), jate 12:00-er age ready hoy
 permissions:
   contents: write
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -14,15 +17,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
       - name: Install tools
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg libraqm0 libfribidi0 libharfbuzz0b
-          pip install requests "Pillow>=10" numpy scipy edge-tts gTTS
+          pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
       - name: Make hero if missing
         run: |
           if [ ! -f hero.png ]; then
-            pip install rembg onnxruntime
+            pip install -r requirements-hero.txt
             python make_hero.py
           fi
       - run: python story3.py
@@ -61,8 +68,8 @@ jobs:
           gh release delete "$TAG" -y --cleanup-tag || true
           gh release create "$TAG" short.mp4 $DRAFT --title "$(cat title.txt)" --notes-file notes.txt
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          # shudhu shesh 7 ta release rakhi
-          gh release list --limit 100 --json tagName --jq '.[7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
+          # shudhu shesh 7 ta video release rakhi
+          gh release list --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("video-"))][7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
       - name: 11:55 AM (IST) porjonto opekkha (jate Zapier 12:00-er kache upload kore)
         if: ${{ github.event_name == 'schedule' }}
         run: |
@@ -88,13 +95,7 @@ jobs:
       - name: Phone e notification pathai
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
-          AUTO_UPLOAD: ${{ vars.AUTO_UPLOAD }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          # roj-er schedule run e auto upload hoy, tai button debo na. Hat diye chalale button thakbe.
-          if [ "$AUTO_UPLOAD" = "true" ] && [ "$EVENT" = "schedule" ]; then export MAKE_WEBHOOK_URL=""; fi
-          python notify.py
+        run: python notify.py
       - name: 11:58 AM (IST) porjonto opekkha (shudhu roj-er schedule run e)
         if: ${{ vars.AUTO_UPLOAD == 'true' && github.event_name == 'schedule' }}
         run: |
