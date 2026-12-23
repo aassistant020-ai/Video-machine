@@ -2,7 +2,7 @@ name: Daily video
 on:
   workflow_dispatch:
   schedule:
-    - cron: "37 3 * * *"   # roj prai 9:07 AM (IST) e shuru (03:37 UTC), jate 12:00-er age ready hoy
+    - cron: "37 3 * * *"
 permissions:
   contents: write
 concurrency:
@@ -19,30 +19,19 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements.txt
-      - name: Install tools
+      - name: Install tools (animated pipeline)
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends ffmpeg libraqm0 libfribidi0 libharfbuzz0b fonts-noto-core
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
           pip install -r requirements.txt
       - name: Unit tests
         run: python -m unittest discover -s tests -v
-      - run: python story3.py
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - run: python voice.py
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - name: Render Rocky 3D cartoon story
+      - name: Render Rocky animated Short
         timeout-minutes: 45
-        env:
-          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
-        run: python make_rocky_video.py && ls -lh rocky_raw.mp4
-      - name: Bengali caption + voice mux
-        run: python add_captions.py
-      - run: python audio_fx.py
+        run: python make_rocky_animated.py --mode short --out final.mp4 && ls -lh final.mp4 thumbnail.jpg
       - run: python make_upload.py
       - run: python make_meta.py
-      - name: Publish release (upload tool eta theke video nibe)
+      - name: Publish release (video + thumbnail)
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
@@ -51,14 +40,11 @@ jobs:
             TAG="video-$(TZ=Asia/Kolkata date +%F)"
             DRAFT=""
           else
-            # hat diye chalale draft hoy, tai direct upload hobe na
             TAG="manual-$(TZ=Asia/Kolkata date +%F-%H%M)"
             DRAFT="--draft"
           fi
           gh release delete "$TAG" -y --cleanup-tag || true
-          gh release create "$TAG" short.mp4 $DRAFT --title "$(cat title.txt)" --notes-file notes.txt
-          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          # shudhu shesh 7 ta video release rakhi
+          gh release create "$TAG" short.mp4 thumbnail.jpg $DRAFT --title "$(cat title.txt)" --notes-file notes.txt
           gh release list --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("video-"))][7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
       - name: Direct YouTube upload
         if: ${{ github.event_name == 'schedule' }}
@@ -68,20 +54,11 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_PRIVACY: public
         run: python upload_youtube.py
-      - name: Save story history ar feed
-        run: |
-          git config user.name "video-machine"
-          git config user.email "bot@users.noreply.github.com"
-          git add story_history.json
-          if [ -f feed.xml ]; then git add feed.xml; fi
-          git commit -m "story history and feed" || echo "nothing to commit"
-          git pull --rebase origin main || true
-          git push
-      - name: Phone e notification pathai
+      - name: Phone notification
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python notify.py
-      - name: Fail hole phone e janai
+      - name: Fail notification
         if: ${{ failure() }}
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
@@ -96,4 +73,6 @@ jobs:
           retention-days: 3
           path: |
             final.mp4
+            thumbnail.jpg
+            meta.json
             story.json
