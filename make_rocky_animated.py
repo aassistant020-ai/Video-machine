@@ -3,7 +3,8 @@
 animation (walk cycle, talking mouth/head/arm, rain particles). NOT a photo
 slideshow - characters move across scenes and act out dialogue.
 Usage: python make_rocky_animated.py --out rocky-animated-sample.mp4
-Voice: edge-tts Bengali if reachable, else gTTS (old man pitch-shifted).
+Voice: edge-tts Bengali natural (Rocky young / dadu old), else Muse tts CLI
+if present, else gTTS last fallback. NO burned captions (Alex 2026-12-23).
 """
 import argparse, math, os, random, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -310,7 +311,7 @@ def frame(t):
     if t > 57.5:
         d.rounded_rectangle([340, 60, 940, 150], 20, fill=(20,26,40,215))
         d.text((640, 105), "শিক্ষা: বিপদে মানুষের পাশে দাঁড়াও", font=font(36), fill=(255,224,140), anchor="mm")
-    caption(d, speaker, text)
+    # caption bad (Alex)
     return im
 
 # ---------- audio ----------
@@ -320,17 +321,36 @@ def synth_voice(work):
     for i, (start, end, scene, speaker, text) in enumerate(LINES):
         raw = os.path.join(work, f"line{i}.mp3")
         ok = False
-        voice = "bn-IN-BashkarNeural" if speaker != "old" else "bn-IN-TanishaaNeural"
+        # Rocky = young male, dadu = same male voice slower+lower, narr = calm
+        edge = {"rocky": ("bn-IN-BashkarNeural", "+8%", "+6Hz"),
+                "old": ("bn-IN-BashkarNeural", "-12%", "-18Hz"),
+                "narr": ("bn-BD-PradeepNeural", "-4%", "-4Hz")}[speaker]
         try:
-            subprocess.run([sys.executable, "-m", "edge_tts", "--voice", voice,
+            subprocess.run([sys.executable, "-m", "edge_tts", "--voice", edge[0],
+                            "--rate", edge[1], "--pitch", edge[2],
                             "--text", text, "--write-media", raw],
                            check=True, timeout=60, capture_output=True)
             ok = os.path.getsize(raw) > 3000
         except Exception:
             ok = False
+        if not ok and os.path.exists("/opt/hatch/bin/tts"):
+            # Local sample route: Muse natural TTS, character-matched voices
+            muse = {"rocky": ("avocado_v2:ronan", "105"),
+                    "old": ("avocado_v2:TruthTeller", "90"),
+                    "narr": ("avocado_v2:miles", "98")}[speaker]
+            try:
+                subprocess.run(["/opt/hatch/bin/tts", "speak", "--language", "bn",
+                                "--voice", muse[0], "--speed", muse[1],
+                                "--output", raw, "--text", text],
+                               check=True, timeout=120, capture_output=True)
+                ok = os.path.getsize(raw) > 3000
+                if ok: print(f"voice line{i}: muse-tts {muse[0]}")
+            except Exception as e:
+                print("WARN muse tts", str(e)[:150]); ok = False
         if not ok:
             from gtts import gTTS
             gTTS(text, lang="bn").save(raw)
+            print(f"voice line{i}: gTTS fallback")
         # fit into slot, pitch down old man
         slot = end - start - 0.3
         dur = float(subprocess.check_output(
@@ -338,10 +358,6 @@ def synth_voice(work):
              "-of", "csv=p=0", raw]))
         tempo = max(0.85, min(1.45, dur / slot))
         filt = f"atempo={tempo:.3f}"
-        if speaker == "old":
-            filt = "asetrate=44100*0.82,aresample=44100," + filt
-        elif speaker == "narr":
-            filt = "asetrate=44100*0.94,aresample=44100," + filt
         out = os.path.join(work, f"line{i}.wav")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af", filt,
                         "-ar", "44100", out], check=True)

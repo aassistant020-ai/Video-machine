@@ -5,7 +5,7 @@ the actual story (friend, danger, place), and took ~19 min on a CPU runner.
 This pipeline renders each story scene as a Pixar-like 3D cartoon still with a
 locked Rocky character description in EVERY prompt, then adds cinematic
 camera movement (push/pull/pan), scene effects, Bengali voice (voice.py),
-burned Bengali captions (add_captions.py) and music/SFX (audio_fx.py).
+voice mux, no captions (add_captions.py) and music/SFX (audio_fx.py).
 
 Honest limit: AI scene stills + camera movement, not true character
 animation or lip-sync. Rocky's look is locked by description + fixed seed

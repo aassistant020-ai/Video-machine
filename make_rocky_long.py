@@ -3,7 +3,7 @@
 Original Bangla adventure in 5 chapters (hook, problem, journey, climax,
 moral), ~1250-1400 narration words, ~32 scene images (each reused with two
 camera moves/crops to keep image cost low), Bengali edge-tts voice with
-gTTS fallback, burned Bengali captions (PIL, raqm shaping), soft synthesized
+gTTS fallback, NO burned captions (Alex 2026-12-23, title card only), soft synthesized
 music ducked under the voice. Pollinations retry -> placeholder fallback;
 no watermark stripping; secrets only from environment.
 
@@ -272,17 +272,9 @@ def wrap(text, fnt, max_w, draw):
 
 
 def caption_png(text, path, title=None):
+    # Caption bad (Alex 2026-12-23): shudhu title card, narration text na.
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    fnt = font(34)
-    lines = wrap(text, fnt, W - 160, d)[-3:]
-    bh = len(lines) * 46 + 28
-    d.rounded_rectangle([60, H - bh - 26, W - 60, H - 26], 18, fill=(0, 0, 0, 165))
-    y = H - bh - 12
-    for ln in lines:
-        x = (W - d.textlength(ln, font=fnt)) / 2
-        d.text((x, y), ln, font=fnt, fill=(255, 255, 255, 255))
-        y += 46
     if title:
         tf = font(54)
         tw = d.textlength(title, font=tf)

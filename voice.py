@@ -94,7 +94,7 @@ def gemini_tts(text, path):
 
 async def _edge_save(text, path, voice):
     import edge_tts
-    await edge_tts.Communicate(text, voice).save(path)
+    await edge_tts.Communicate(text, voice, rate="+6%", pitch="+4Hz").save(path)  # Rocky young male
 
 
 def edge_all(scenes):

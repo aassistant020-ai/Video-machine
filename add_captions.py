@@ -1,4 +1,5 @@
-"""Burn Bengali captions + voice onto rocky_raw.mp4 -> video.mp4 (720x1280).
+"""Mux voice (+ 2.5s title card, NO burned captions - Alex 2026-12-23)
+onto rocky_raw.mp4 -> video.mp4 (720x1280).
 Input path as argv[1] (default rocky_raw.mp4, falls back to legacy raw3d.mp4).
 
 Caption PNGs via Pillow+raqm (video.py helpers) so Bengali shaping is
@@ -45,18 +46,10 @@ def main():
     audio = find_audio()
     total = target_total(duration(audio))
     plan = build_plan(story, total)
-    events = caption_events(plan)
+    events = []  # caption bad (Alex)
     os.makedirs("tmp/caps", exist_ok=True)
-    font = load_font(44)
     inputs = ["-i", src, "-i", audio]
     filters = [f"[0:v]scale={W}:{H}:flags=lanczos,fps=24[v0]"]
-    for i, (t0, t1, text) in enumerate(events):
-        path = f"tmp/caps/cap_{i:03d}.png"
-        make_caption_png(text, path, font, maxw=640)
-        inputs += ["-i", path]
-        filters.append(f"[{i+2}:v]scale=720:-1[cap{i}]")
-        filters.append(
-            f"[v{i}][cap{i}]overlay=(W-w)/2:H-h-110:enable='between(t,{t0:.2f},{t1:.2f})'[v{i+1}]")
     title = str(story.get("title_bn") or "").strip()
     if title:
         tpath = "tmp/caps/title.png"
@@ -77,7 +70,7 @@ def main():
     if r.returncode != 0:
         print(r.stderr[-2000:])
         sys.exit(1)
-    print(f"DONE video.mp4 captions={len(events)} {total:.1f}s")
+    print(f"DONE video.mp4 captions=0 {total:.1f}s")
 
 
 if __name__ == "__main__":
