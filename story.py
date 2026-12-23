@@ -17,9 +17,11 @@ except Exception:
 HERO_NAME = "Arjun"  # character er naam, pore bodle nite paro
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-if not API_KEY:
-    print("ERROR: GEMINI_API_KEY secret paoa jayni. Secret er naam hubohu GEMINI_API_KEY ache kina dekho.")
-    sys.exit(1)
+
+def require_api_key():
+    if not API_KEY:
+        print("ERROR: GEMINI_API_KEY secret paoa jayni. Secret er naam hubohu GEMINI_API_KEY ache kina dekho.")
+        sys.exit(1)
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 HEADERS = {"x-goog-api-key": API_KEY, "Content-Type": "application/json"}
@@ -60,13 +62,7 @@ Return only JSON in exactly this format:
 """.replace("HERO_NAME", HERO_NAME)
 
 
-def clean_json(text):
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-        if text.lower().startswith("json"):
-            text = text[4:]
-    return text.strip()
+from validation import clean_json, parse_story_json  # noqa: E402,F401
 
 
 def get_models():
@@ -95,6 +91,7 @@ def get_models():
 
 
 def make_story():
+    require_api_key()
     last_error = "unknown"
     for model in get_models():
         url = f"{BASE}/models/{model}:generateContent"
@@ -128,8 +125,7 @@ def make_story():
 
             try:
                 text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                story = json.loads(clean_json(text))
-                assert len(story["scenes"]) >= 3
+                story = parse_story_json(text)
                 for scene in story["scenes"]:
                     scene["full_image_prompt"] = f"{CHARACTER}, {scene['image_prompt_en']}"
                 print(f"OK: story toiri hoyeche ({model})")

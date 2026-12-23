@@ -189,40 +189,7 @@ def build_prompt(brief, history):
     return text.replace("HERO_NAME", HERO)
 
 
-ALLOWED = {
-    "type": ["world", "action", "hero"],
-    "hero": ["walk_toward", "walk_in_left", "walk_in_right", "stand", "run", "surprise", "none"],
-    "shot": ["wide", "medium", "close"],
-    "effect": ["none", "sparkle", "dust", "shake", "flash", "light_beam"],
-    "camera": ["push_in", "pull_out", "pan_left", "pan_right"],
-}
-DEFAULT = {"type": "world", "hero": "none", "shot": "wide", "effect": "none", "camera": "push_in"}
-
-
-def validate(data):
-    scenes = data["scenes"]
-    hero_count, close_count = 0, 0
-    for sc in scenes:
-        for k, allowed in ALLOWED.items():
-            if sc.get(k) not in allowed:
-                sc[k] = DEFAULT[k]
-        if sc["type"] == "hero":
-            if sc["hero"] == "none":
-                sc["hero"] = "stand"
-            hero_count += 1
-            if hero_count > 2:
-                sc["type"], sc["hero"] = "world", "none"
-        else:
-            sc["hero"] = "none"
-        if sc["type"] != "hero":
-            sc["shot"] = "wide"
-        elif sc["shot"] == "close":
-            close_count += 1
-            if close_count > 1:
-                sc["shot"] = "medium"
-    if hero_count == 0:
-        scenes[0]["type"], scenes[0]["hero"], scenes[0]["shot"] = "hero", "walk_toward", "medium"
-    return data
+from validation import validate_story as validate  # noqa: E402
 
 
 def main():

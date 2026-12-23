@@ -5,7 +5,6 @@ import requests
 
 BASE = os.environ.get("NTFY_BASE", "https://ntfy.sh").rstrip("/")
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
-HOOK = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
 TAG = os.environ.get("RELEASE_TAG", "").strip()
 REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
 
@@ -18,17 +17,7 @@ with open("title.txt", encoding="utf-8") as f:
 with open("notes.txt", encoding="utf-8") as f:
     notes = f.read().strip()
 
-actions = []
-if HOOK and TAG:
-    actions.append({
-        "action": "http",
-        "label": "Upload to YouTube",
-        "url": HOOK,
-        "method": "POST",
-        "headers": {"Content-Type": "application/json"},
-        "body": json.dumps({"tag": TAG}),
-        "clear": True,
-    })
+actions = []  # Make webhook URL ntfy-te pathano hoy na (third-party leak risk)
 if REPO and TAG:
     actions.append({"action": "view", "label": "Open release",
                     "url": f"https://github.com/{REPO}/releases/tag/{TAG}"})

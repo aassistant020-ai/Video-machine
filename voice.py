@@ -6,6 +6,7 @@ import wave
 import base64
 import asyncio
 import requests
+from validation import validate_narrations
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 VOICE_NAME = os.environ.get("GEMINI_VOICE", "Puck").strip() or "Puck"
@@ -131,7 +132,7 @@ def main():
         print("ERROR: story.json nei. Age story.py chalate hobe.")
         sys.exit(1)
     with open("story.json", encoding="utf-8") as f:
-        scenes = [s["narration_bn"].strip() for s in json.load(f)["scenes"]]
+        scenes = validate_narrations(json.load(f)["scenes"])
 
     os.makedirs("audio", exist_ok=True)
     with open("audio/timing.json", "w", encoding="utf-8") as f:

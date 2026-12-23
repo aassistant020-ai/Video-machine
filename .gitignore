@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+story.json
+title.txt
+notes.txt
+images/
+audio/
+*.mp4
+*.wav
+*.mp3
+!hero.png

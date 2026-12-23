@@ -62,30 +62,22 @@ def pollinations(prompt, path, seed, use_key, use_model):
     params = f"width={WIDTH}&height={HEIGHT}&seed={seed}&nologo=true"
     if use_model:
         params += "&model=flux"
+    headers = {}
     if use_key and POLL_KEY:
-        url = f"https://gen.pollinations.ai/image/{enc}?{params}&key={POLL_KEY}"
+        # Key header-e pathai, URL query-te na (log-e leak hobar risk kom)
+        url = f"https://gen.pollinations.ai/image/{enc}?{params}"
+        headers["Authorization"] = f"Bearer {POLL_KEY}"
     else:
         url = f"https://image.pollinations.ai/prompt/{enc}?{params}"
-    r = requests.get(url, timeout=180)
+    r = requests.get(url, headers=headers, timeout=180)
     ctype = r.headers.get("content-type", "")
     if r.status_code != 200 or "image" not in ctype or len(r.content) < 10000:
         body = r.text[:300] if "image" not in ctype else ""
         raise RuntimeError(f"HTTP {r.status_code} {body}")
     with open(path, "wb") as f:
         f.write(r.content)
-    if not (use_key and POLL_KEY):
-        strip_watermark(path)  # anonymous mode e "pollinations.ai" lekha thake, seta kete dei
+    # Provider watermark/attribution kata hoy na (terms-safe).
 
-
-def strip_watermark(path):
-    """niche theke 6% kete (ekhane watermark thake), tarpor ager size-e boro kori"""
-    im = Image.open(path).convert("RGB")
-    w, h = im.size
-    new_h = int(h * 0.94)
-    new_w = int(new_h * w / h)
-    x0 = (w - new_w) // 2
-    im = im.crop((x0, 0, x0 + new_w, new_h)).resize((w, h), Image.LANCZOS)
-    im.save(path, "JPEG", quality=92)
 
 
 def short_prompt(prompt, words=55):
