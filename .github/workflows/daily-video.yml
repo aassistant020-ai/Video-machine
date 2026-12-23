@@ -19,36 +19,35 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements.txt
-      - name: Install tools
+      - name: Cache Blender tarball
+        uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-4.2.9-linux-x64
+      - name: Install tools + Blender (tarball cache)
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y ffmpeg libraqm0 libfribidi0 libharfbuzz0b
+          sudo apt-get install -y --no-install-recommends ffmpeg xvfb libraqm0 libfribidi0 libharfbuzz0b libegl1 libgl1 libegl-mesa0 libglx-mesa0 libxrender1 libxext6 libsm6 libxfixes3
           pip install -r requirements.txt
+          if [ ! -x "$HOME/blender/blender" ]; then
+            mkdir -p "$HOME/blender"
+            curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz -o /tmp/blender-4.2.9-linux-x64.tar.xz
+            tar -xJf /tmp/blender-4.2.9-linux-x64.tar.xz -C "$HOME/blender" --strip-components=1
+          fi
+          "$HOME/blender/blender" --version
       - name: Unit tests
         run: python -m unittest discover -s tests -v
-      - name: Make hero if missing
-        run: |
-          if [ ! -f hero.png ]; then
-            pip install -r requirements-hero.txt
-            python make_hero.py
-          fi
       - run: python story3.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - run: python voice.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - name: Background chhobi (Pollinations, nahole Cloudflare free)
-        timeout-minutes: 40
-        run: python backgrounds.py
-        env:
-          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - run: python placement.py
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - run: python animate.py
+      - name: Render Rocky 3D cartoon
+        timeout-minutes: 120
+        run: xvfb-run -a "$HOME/blender/blender" -b -P render_rocky3d.py && ls -lh raw3d.mp4
+      - name: Bengali caption + voice mux
+        run: python add_captions.py
       - run: python audio_fx.py
       - run: python make_upload.py
       - run: python make_meta.py
