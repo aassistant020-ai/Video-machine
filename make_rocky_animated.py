@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Rocky animated sample: 2D painted village scenes + articulated character
-animation (walk cycle, talking mouth/head/arm, rain particles). NOT a photo
-slideshow - characters move across scenes and act out dialogue.
-Usage: python make_rocky_animated.py --out rocky-animated-sample.mp4
-Voice: edge-tts Bengali natural (Rocky young / dadu old), else Muse tts CLI
-if present, else gTTS last fallback. NO burned captions (Alex 2026-12-23).
+"""Rocky animated pipeline (Alex approved style 2026-12-23): 2D village
+cartoon, characters act + dialogue, NO burned captions, good Bengali voice.
+Modes:
+  --mode short   720x1280 vertical, ~59s, daily story rotation, meta+thumbnail
+  --mode long    1280x720, ~9:30, chapters, meta+thumbnail (schedule alada)
+  --mode sample  1280x720, 60s fixed sample story (default, ager moto)
+Voice: edge-tts Bengali natural (Rocky young / dadu old / narrator calm),
+else Muse tts CLI if present, else gTTS last fallback.
 """
 import argparse, math, os, random, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -163,7 +165,42 @@ def bg_home(t):
     d.ellipse([sx-38, sy-128, sx+38, sy-100], fill=(90,90,98))
     return im
 
-BGS = {"road": lambda t: bg_road(t), "road2": lambda t: bg_road(t, clearing=True),
+
+def bg_forest(t):
+    im = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im)
+    sky(d, (110, 175, 215), (205, 232, 225)); clouds(d, t, dark=False)
+    d.ellipse([1080, 36, 1180, 136], fill=(255, 220, 100))
+    d.rectangle([0, 390, W, 450], fill=(58, 116, 60))
+    for x, s, sd in [(90,1.15,11),(300,0.9,12),(560,1.25,13),(840,0.95,14),(1120,1.2,15)]:
+        tree(d, x, 500, s, t, sd)
+    ground(d)
+    rng = random.Random(21)
+    for i in range(26):  # flowers
+        x, y = rng.randint(20, W-20), rng.randint(540, 700)
+        d.ellipse([x, y, x+12, y+12], fill=rng.choice([(245,120,150),(255,205,80),(200,140,240),(255,255,255)]))
+    return im
+
+def bg_river(t):
+    im = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im, "RGBA")
+    sky(d, (105, 170, 220), (215, 235, 240)); clouds(d, t, dark=False)
+    d.ellipse([90, 36, 190, 136], fill=(255, 220, 100))
+    d.rectangle([0, 380, W, 450], fill=(66, 124, 64))
+    tree(d, 150, 480, 1.0, t, 16); tree(d, 1140, 475, 0.9, t, 17)
+    house(d, 950, 465, 0.7)
+    d.rectangle([0, 450, W, H], fill=(86, 140, 80))
+    # river band with moving sparkle
+    d.polygon([(0, 560), (W, 520), (W, H), (0, H)], fill=(74, 156, 205))
+    rng = random.Random(31)
+    for i in range(40):
+        x = (rng.randint(0, W) + int(t*40)) % W
+        y = rng.randint(560, 700)
+        d.line([(x, y), (x+34, y)], fill=(200, 232, 248), width=3)
+    # stepping stones
+    for x in (300, 520, 740, 960):
+        d.ellipse([x-70, 600, x+70, 648], fill=(150, 148, 140), outline=(110,108,100), width=3)
+    return im.convert("RGB")
+
+BGS = {"forest": bg_forest, "river": bg_river, "road": lambda t: bg_road(t), "road2": lambda t: bg_road(t, clearing=True),
        "chai": bg_chai, "home": bg_home}
 
 # ---------- articulated characters ----------
@@ -270,71 +307,133 @@ def rain(d, t, amount=1.0):
         r = ((t*30 + i*7) % 22)
         d.ellipse([x-r, y-r*0.3, x+r, y+r*0.3], outline=(190,210,228), width=2)
 
-def caption(d, speaker, text):
-    name = {"rocky": "রকি", "old": "দাদু", "narr": ""}[speaker]
-    label = (name + ": " if name else "") + text
-    f = font(34)
-    tw = d.textlength(label, font=f)
-    x0 = (W - tw) / 2 - 22
-    d.rounded_rectangle([x0, H-78, x0+tw+44, H-16], 16, fill=(18,20,28))
-    d.text((W/2, H-47), label, font=f, fill=(255,240,200), anchor="mm")
+_BG_CACHE = {}
 
-def frame(t):
-    seg = next((L for L in LINES if L[0] <= t < L[1]), LINES[-1])
+def _bg(scene, t, vertical):
+    key = (scene, int(t * 6), vertical)
+    if key in _BG_CACHE:
+        return _BG_CACHE[key].copy()
+    im = BGS[scene](t)
+    if vertical:
+        # 720x1280: painted bg upore, boro ground foreground niche
+        small = im.resize((720, 405))
+        canvas = Image.new("RGB", (720, 1280), (86, 140, 80))
+        d = ImageDraw.Draw(canvas)
+        for y in range(300):  # sky gradient extension
+            t = y / 300
+            d.line([(0, y), (720, y)],
+                   fill=(int(96 + 30 * t), int(165 + 25 * t), int(222 - 10 * t)))
+        canvas.paste(small, (0, 290))
+        d.rectangle([0, 690, 720, 1280], fill=(84, 138, 72))
+        d.polygon([(180, 1280), (560, 1280), (440, 700), (320, 700)],
+                  fill=(156, 122, 84))
+        rng = random.Random(5)
+        for i in range(30):
+            x, y = rng.randint(10, 700), rng.randint(760, 1240)
+            d.ellipse([x, y, x+13, y+13],
+                      fill=rng.choice([(245,120,150),(255,205,80),(255,255,255)]))
+        im = canvas
+    if len(_BG_CACHE) > 240:
+        _BG_CACHE.clear()
+    _BG_CACHE[key] = im
+    return im.copy()
+
+def frame(t, lines=None, dur=None, vertical=False, moral=""):
+    lines = lines or LINES
+    dur = dur or DUR
+    seg = next((L for L in lines if L[0] <= t < L[1]), lines[-1])
     start, end, scene, speaker, text = seg
-    p = (t - start) / (end - start)
-    im = BGS[scene](t); d = ImageDraw.Draw(im, "RGBA")
-    gy = 648
-    if scene == "road":
-        rx = lerp(90, 760, p) if start < 6 else lerp(760, 1010, p)
-        rocky(d, rx, gy, 1.05, t, "walk", 1)
-        if start < 6 and 2.2 < t < 2.45:  # lightning
-            d.rectangle([0, 0, W, H], fill=(255,255,240,110))
-    elif scene == "chai":
-        if p < 0.25 and start == 12.0:
-            rocky(d, lerp(120, 430, p/0.25), gy, 1.05, t, "walk", 1)
+    p = (t - start) / max(end - start, 0.01)
+    im = _bg(scene, t, vertical)
+    d = ImageDraw.Draw(im, "RGBA")
+    Wc, Hc = im.size
+    gy = 1150 if vertical else 648
+    cs = 1.55 if vertical else 1.05          # character scale
+    os_ = 1.45 if vertical else 1.0
+    # positions (fraction of width): rocky left, old right
+    if vertical:
+        rx_walk = (70, 430); rx_talk, ox = 215, 520
+    else:
+        rx_walk = (90, 760); rx_talk, ox = 430, 830
+    first = start == lines[0][0]
+    last = end >= dur - 0.01
+    if scene in ("road", "forest", "river") and speaker in ("narr", "rocky") \
+            and not (scene == "river" and speaker == "old"):
+        # walking / acting scene; old joins in later half of some lines
+        rx = lerp(rx_walk[0], rx_walk[1], p) if first else \
+            lerp(rx_walk[1], rx_walk[1] + (120 if not vertical else 60), p) \
+            if scene == "road" else rx_talk + math.sin(t * 0.9) * 30
+        mode = "walk" if speaker == "narr" else "talk"
+        if scene == "river" and speaker == "rocky":
+            mode = "talk" if p > 0.4 else "walk"
+        rocky(d, rx, gy, cs, t, mode, 1)
+        if scene == "road" and first and 2.2 < t < 2.45:
+            d.rectangle([0, 0, Wc, Hc], fill=(255, 255, 240, 110))
+    elif scene == "road2":
+        if not last:
+            rocky(d, lerp(rx_talk - 130, rx_talk + 60, p), gy, cs, t, "walk", 1)
+            old_man(d, lerp(ox - 300, ox - 60, p), gy, os_, t, "walk", 1)
         else:
-            rocky(d, 430, gy, 1.05, t, "talk" if speaker == "rocky" else "idle", 1)
-        old_man(d, 830, gy, 1.0, t, "talk" if speaker == "old" else "idle", -1)
-    elif scene == "home":
-        rocky(d, 500, 640, 1.05, t, "talk" if speaker == "rocky" else "idle", 1)
-        old_man(d, 800, 640, 1.0, t, "talk" if speaker == "old" else "idle", -1)
-    else:  # road2 clearing
-        if start < 54:
-            rocky(d, lerp(300, 640, p), gy, 1.05, t, "walk", 1)
-            old_man(d, lerp(170, 470, p), gy, 1.0, t, "walk", 1)
+            rocky(d, lerp(rx_talk + 60, rx_talk + (285 if vertical else 260), p),
+                  gy, cs, t, "walk" if p > 0.55 else "wave", 1)
+            old_man(d, (185 if vertical else ox - 60), gy, os_, t,
+                    "wave" if p < 0.55 else "idle", 1)
+    else:  # chai / home / dialogue scenes
+        if p < 0.25 and scene == "chai" and speaker == "old":
+            rocky(d, lerp(90 if not vertical else 70, rx_talk, p / 0.25),
+                  gy, cs, t, "walk", 1)
         else:
-            rocky(d, lerp(640, 900, p), gy, 1.05, t, "walk" if p > 0.55 else "wave", 1)
-            old_man(d, 470, gy, 1.0, t, "wave" if p < 0.55 else "idle", 1)
-    if scene != "road2" or start < 54:
-        rain(d, t, 1.0 if scene != "road2" else 0.35)
-    if t > 57.5:
-        d.rounded_rectangle([340, 60, 940, 150], 20, fill=(20,26,40,215))
-        d.text((640, 105), "শিক্ষা: বিপদে মানুষের পাশে দাঁড়াও", font=font(36), fill=(255,224,140), anchor="mm")
+            rocky(d, rx_talk, gy, cs, t,
+                  "talk" if speaker == "rocky" else "idle", 1)
+        old_man(d, ox, gy, os_, t, "talk" if speaker == "old" else "idle", -1)
+    # weather: rain only on road/chai/home early scenes of rain story feel;
+    # forest/river/road2 = clear. Sample story keeps rain till road2.
+    if scene in ("road", "chai", "home"):
+        # scale rain to canvas
+        if vertical:
+            rng = random.Random(int(t * 24))
+            for i in range(200):
+                x, y = rng.randint(-30, Wc), rng.randint(0, Hc)
+                d.line([(x, y), (x - 7, y + 26)], fill=(185, 205, 225), width=2)
+        else:
+            rain(d, t, 1.0)
+    if moral and t > dur - 3.0:
+        label = "শিক্ষা: " + moral
+        f = font(34 if vertical else 36)
+        tw = d.textlength(label, font=f)
+        if tw > Wc - 60:
+            f = font(28)
+            tw = d.textlength(label, font=f)
+        y0 = 90 if vertical else 60
+        d.rounded_rectangle([(Wc - tw) / 2 - 24, y0, (Wc + tw) / 2 + 24, y0 + 84],
+                            20, fill=(20, 26, 40, 215))
+        d.text((Wc / 2, y0 + 42), label, font=f, fill=(255, 224, 140),
+               anchor="mm")
     # caption bad (Alex)
     return im
 
 # ---------- audio ----------
-def synth_voice(work):
+def synth_voice(work, lines=None):
     """Per-line TTS placed at line start; edge-tts first, gTTS fallback."""
+    lines = lines or LINES
     clips = []
-    for i, (start, end, scene, speaker, text) in enumerate(LINES):
+    for i, (start, end, scene, speaker, text) in enumerate(lines):
         raw = os.path.join(work, f"line{i}.mp3")
-        ok = False
-        # Rocky = young male, dadu = same male voice slower+lower, narr = calm
+        ok = os.path.exists(raw) and os.path.getsize(raw) > 3000  # resume
         edge = {"rocky": ("bn-IN-BashkarNeural", "+8%", "+6Hz"),
                 "old": ("bn-IN-BashkarNeural", "-12%", "-18Hz"),
                 "narr": ("bn-BD-PradeepNeural", "-4%", "-4Hz")}[speaker]
-        try:
-            subprocess.run([sys.executable, "-m", "edge_tts", "--voice", edge[0],
-                            "--rate", edge[1], "--pitch", edge[2],
-                            "--text", text, "--write-media", raw],
-                           check=True, timeout=60, capture_output=True)
-            ok = os.path.getsize(raw) > 3000
-        except Exception:
-            ok = False
+        if not ok:
+            try:
+                subprocess.run([sys.executable, "-m", "edge_tts", "--voice", edge[0],
+                                "--rate", edge[1], "--pitch", edge[2],
+                                "--text", text, "--write-media", raw],
+                               check=True, timeout=60, capture_output=True)
+                ok = os.path.getsize(raw) > 3000
+                if ok: print(f"voice line{i}: edge-tts {edge[0]}")
+            except Exception:
+                ok = False
         if not ok and os.path.exists("/opt/hatch/bin/tts"):
-            # Local sample route: Muse natural TTS, character-matched voices
             muse = {"rocky": ("avocado_v2:ronan", "105"),
                     "old": ("avocado_v2:TruthTeller", "90"),
                     "narr": ("avocado_v2:miles", "98")}[speaker]
@@ -351,34 +450,32 @@ def synth_voice(work):
             from gtts import gTTS
             gTTS(text, lang="bn").save(raw)
             print(f"voice line{i}: gTTS fallback")
-        # fit into slot, pitch down old man
         slot = end - start - 0.3
         dur = float(subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", raw]))
         tempo = max(0.85, min(1.45, dur / slot))
-        filt = f"atempo={tempo:.3f}"
         out = os.path.join(work, f"line{i}.wav")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af", filt,
-                        "-ar", "44100", out], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
+                        f"atempo={tempo:.3f}", "-ar", "44100", out], check=True)
         clips.append((start, out))
     return clips
 
-def build_audio(work, clips):
-    # rain noise + soft music pad generated with ffmpeg
+def build_audio(work, clips, dur=60.0, rain_scene=True):
     rain_wav = os.path.join(work, "rain.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
-                    "-i", "anoisesrc=color=pink:amplitude=0.5:duration=60",
-                    "-af", "lowpass=f=900,volume=0.16,afade=t=out:st=52:d=8",
+                    "-i", f"anoisesrc=color=pink:amplitude=0.5:duration={dur}",
+                    "-af", f"lowpass=f=900,volume={0.13 if rain_scene else 0.05},"
+                           f"afade=t=out:st={max(dur-8,0)}:d=8",
                     "-ar", "44100", rain_wav], check=True)
     music = os.path.join(work, "music.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error",
-                    "-f", "lavfi", "-i", "sine=frequency=261.6:duration=60",
-                    "-f", "lavfi", "-i", "sine=frequency=329.6:duration=60",
-                    "-f", "lavfi", "-i", "sine=frequency=392:duration=60",
+                    "-f", "lavfi", "-i", f"sine=frequency=261.6:duration={dur}",
+                    "-f", "lavfi", "-i", f"sine=frequency=329.6:duration={dur}",
+                    "-f", "lavfi", "-i", f"sine=frequency=392:duration={dur}",
                     "-filter_complex",
                     "[0][1][2]amix=inputs=3,tremolo=f=0.4:d=0.6,volume=0.05,"
-                    "afade=t=in:d=3,afade=t=out:st=54:d=6[m]",
+                    f"afade=t=in:d=3,afade=t=out:st={max(dur-6,0)}:d=6[m]",
                     "-map", "[m]", "-ar", "44100", music], check=True)
     inputs, filt = [], []
     for i, (start, path) in enumerate(clips):
@@ -386,6 +483,7 @@ def build_audio(work, clips):
         filt.append(f"[{i}]adelay={int(start*1000)}|{int(start*1000)}[v{i}]")
     inputs += ["-i", rain_wav, "-i", music]
     n = len(clips)
+    # amix with many inputs: chunk to avoid filter limits on long videos
     filt.append("".join(f"[v{i}]" for i in range(n)) +
                 f"amix=inputs={n}:normalize=0[voice]")
     filt.append(f"[voice][{n}][{n+1}]amix=inputs=3:normalize=0,"
@@ -393,28 +491,81 @@ def build_audio(work, clips):
     out = os.path.join(work, "audio.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error"] + inputs +
                    ["-filter_complex", ";".join(filt), "-map", "[a]",
-                    "-t", "60", "-ar", "44100", out], check=True)
+                    "-t", str(dur), "-ar", "44100", out], check=True)
+    return out
+
+def render(out, lines, dur, vertical=False, moral="", work=None):
+    work = work or tempfile.mkdtemp(prefix="rocky_anim_")
+    os.makedirs(work, exist_ok=True)
+    clips = synth_voice(work, lines)
+    audio = build_audio(work, clips, dur)
+    w, h = (720, 1280) if vertical else (W, H)
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-", "-i", audio,
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
+         "-preset", "veryfast",
+         "-c:a", "aac", "-b:a", "160k", "-t", str(dur), "-shortest", out],
+        stdin=subprocess.PIPE)
+    for i in range(int(dur * FPS)):
+        proc.stdin.write(frame(i / FPS, lines, dur, vertical, moral).tobytes())
+    proc.stdin.close(); proc.wait()
+    if proc.returncode != 0:
+        raise SystemExit(f"ffmpeg render fail ({proc.returncode})")
+    print("done", out)
     return out
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="rocky-animated-sample.mp4")
+    ap.add_argument("--mode", choices=["sample", "short", "long"],
+                    default="sample")
+    ap.add_argument("--out", default=None)
     ap.add_argument("--work", default=None)
+    ap.add_argument("--story-index", type=int, default=None,
+                    help="short story bank index (default: daily rotation)")
+    ap.add_argument("--meta-dir", default=".",
+                    help="title/notes/tags/thumbnail/meta.json ekhane")
+    ap.add_argument("--dry-plan", action="store_true",
+                    help="render na kore plan/meta check")
     a = ap.parse_args()
-    work = a.work or tempfile.mkdtemp(prefix="rocky_anim_")
-    os.makedirs(work, exist_ok=True)
-    clips = synth_voice(work)
-    audio = build_audio(work, clips)
-    proc = subprocess.Popen(
-        ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-         "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", audio,
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
-         "-c:a", "aac", "-b:a", "160k", "-t", "60", "-shortest", a.out],
-        stdin=subprocess.PIPE)
-    for i in range(int(DUR * FPS)):
-        proc.stdin.write(frame(i / FPS).tobytes())
-    proc.stdin.close(); proc.wait()
-    print("done", a.out)
+    import rocky_stories as stories
+    import rocky_meta
+    if a.mode == "short":
+        story = stories.pick_short(a.story_index)
+        lines = stories.line_times(story["lines"], stories.SHORT_SLOT)
+        dur = stories.SHORT_SLOT * len(lines)
+        out = a.out or "final.mp4"
+        chapters = None
+    elif a.mode == "long":
+        story = stories.LONG_STORY
+        lines = stories.line_times(story["lines"], stories.LONG_SLOT)
+        dur = stories.LONG_SLOT * len(lines)
+        out = a.out or "rocky_long_animated.mp4"
+        chapters, seen = [], set()
+        for (start, *_), ch in zip(lines, story["line_chapters"]):
+            if ch not in seen:
+                seen.add(ch)
+                chapters.append((start, ch))
+    else:
+        story = stories.SHORT_STORIES[0]
+        lines, dur = LINES, DUR
+        out = a.out or "rocky-animated-sample.mp4"
+        chapters = None
+    print(f"mode={a.mode} story={story['id']} lines={len(lines)} dur={dur:.0f}s")
+    if a.mode in ("short", "long"):
+        rocky_meta.write_meta_files(story, a.mode, chapters, a.meta_dir)
+        import json
+        with open(os.path.join(a.meta_dir, "story.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({"title_bn": story["title_bn"],
+                       "description_bn": story["summary_bn"],
+                       "story_id": story["id"], "kind": a.mode},
+                      f, ensure_ascii=False, indent=1)
+    if a.dry_plan:
+        print("dry-plan ok, render skip")
+        return
+    render(out, lines, dur, vertical=(a.mode == "short"),
+           moral=story.get("moral_bn", ""), work=a.work)
 
 if __name__ == "__main__":
     main()

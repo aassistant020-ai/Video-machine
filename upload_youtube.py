@@ -34,9 +34,13 @@ def read_text(path, default):
 
 def metadata():
     title = read_text("title.txt", "রকির অ্যাডভেঞ্চার #Shorts")[:100]
-    desc = read_text("notes.txt", "Rocky 3D cartoon adventure.\n\n#shorts")
-    tags = ["shorts", "rocky", "bangla cartoon", "3d cartoon", "adventure"]
-    return title, desc, tags
+    desc = read_text("notes.txt", "Rocky Bangla cartoon adventure.\n\n#shorts")
+    tags = [t.strip() for t in read_text("tags.txt", "").splitlines()
+            if t.strip()]
+    if not tags:
+        tags = ["shorts", "rocky", "bangla cartoon", "cartoon golpo",
+                "moral story bangla"]
+    return title, desc, tags[:30]
 
 
 def access_token(session, cid, secret, refresh):
@@ -86,6 +90,37 @@ def upload(session, tok, path, title, desc, tags, privacy):
     return vid
 
 
+def set_thumbnail(session, tok, vid, path="thumbnail.jpg"):
+    """Custom thumbnail try; fail hole video upload atkabe na (warn only).
+
+    Scope youtube.upload diye na hole channel-e custom thumbnail permission
+    ba boro scope lagte pare - tokhon thumbnail.jpg release/artifact-e thake.
+    """
+    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+        print("WARN: thumbnail.jpg nei, thumbnail skip")
+        return False
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+        r = session.post(
+            "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
+            f"?videoId={vid}",
+            data=data,
+            headers={"Authorization": f"Bearer {tok}",
+                     "Content-Type": "image/jpeg",
+                     "Content-Length": str(len(data))}, timeout=120)
+        if r.status_code >= 400:
+            print(f"WARN: thumbnail set fail ({r.status_code}): "
+                  f"{r.text[:200]} (video upload hoyeche, thumbnail "
+                  "release/artifact-e ache)")
+            return False
+        print("Thumbnail set hoyeche.")
+        return True
+    except Exception as e:
+        print("WARN: thumbnail error:", str(e)[:150])
+        return False
+
+
 def main(session=None):
     if os.environ.get("YT_UPLOAD", "1") == "0":
         print("YT_UPLOAD=0, upload skip (manual/test run).")
@@ -107,9 +142,11 @@ def main(session=None):
     title, desc, tags = metadata()
     session = session or requests.Session()
     print(f"YouTube upload: {title} ({path})")
-    vid = upload(session, access_token(session, cid, secret, refresh),
-                 path, title, desc, tags, privacy)
-    print(f"Uploaded: https://youtube.com/shorts/{vid}")
+    tok = access_token(session, cid, secret, refresh)
+    vid = upload(session, tok, path, title, desc, tags, privacy)
+    print(f"Uploaded: https://www.youtube.com/watch?v={vid}")
+    set_thumbnail(session, tok, vid,
+                  os.environ.get("YT_THUMBNAIL", "thumbnail.jpg"))
     print("Private dekhale API project unverified — audit lagte pare.")
 
 

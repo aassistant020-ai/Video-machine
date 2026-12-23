@@ -1,0 +1,80 @@
+name: Daily video
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 3 * * *"   # roj prai 9:07 AM (IST)
+permissions:
+  contents: write
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install tools (animated pipeline)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
+          pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      # Animated Short: 720x1280, ~59s, dialogue, caption chara,
+      # thumbnail+title+description+tags auto (rocky_meta)
+      - name: Render Rocky animated Short
+        timeout-minutes: 45
+        run: python make_rocky_animated.py --mode short --out final.mp4 && ls -lh final.mp4 thumbnail.jpg
+      - run: python make_upload.py
+      - run: python make_meta.py
+      - name: Publish release (video + thumbnail)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            TAG="video-$(TZ=Asia/Kolkata date +%F)"
+            DRAFT=""
+          else
+            TAG="manual-$(TZ=Asia/Kolkata date +%F-%H%M)"
+            DRAFT="--draft"
+          fi
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" short.mp4 thumbnail.jpg $DRAFT --title "$(cat title.txt)" --notes-file notes.txt
+          gh release list --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("video-"))][7:] | .[].tagName' | xargs -r -I{} gh release delete {} -y --cleanup-tag || true
+      - name: Direct YouTube upload (thumbnail try, fail holeo video jabe)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: public
+        run: python upload_youtube.py
+      - name: Phone e notification pathai
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python notify.py
+      - name: Fail hole phone e janai
+        if: ${{ failure() }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            curl -s -H "Title: Daily video FAILED" -H "Priority: high" -d "Aj video toiri hoyni. GitHub Actions e log dekho." "https://ntfy.sh/$NTFY_TOPIC" || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily-video
+          retention-days: 3
+          path: |
+            final.mp4
+            thumbnail.jpg
+            meta.json
+            story.json

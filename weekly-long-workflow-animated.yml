@@ -1,0 +1,62 @@
+name: Rocky long video (manual, schedule ekhono na)
+on:
+  workflow_dispatch:
+    inputs:
+      privacy:
+        description: "Upload privacy"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+permissions:
+  contents: write
+concurrency:
+  group: rocky-long-video
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install tools (animated pipeline)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
+          pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      # Animated long: 1280x720, ~9:30, chapters, caption chara,
+      # thumbnail+title+description (chapter timestamp shoho)+tags auto
+      - name: Render Rocky animated long video
+        timeout-minutes: 110
+        run: python make_rocky_animated.py --mode long --out rocky_long_animated.mp4 && ls -lh rocky_long_animated.mp4 thumbnail.jpg
+      - run: python make_meta.py
+      - name: Publish release (video + thumbnail)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="long-$(TZ=Asia/Kolkata date +%F-%H%M)"
+          gh release create "$TAG" rocky_long_animated.mp4 thumbnail.jpg --draft --title "$(cat title.txt)" --notes-file notes.txt
+      - name: Direct YouTube upload (thumbnail try, fail holeo video jabe)
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_VIDEO_PATH: rocky_long_animated.mp4
+          YT_PRIVACY: ${{ inputs.privacy }}
+        run: python upload_youtube.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rocky-long-video
+          retention-days: 3
+          path: |
+            rocky_long_animated.mp4
+            thumbnail.jpg
+            meta.json
+            story.json

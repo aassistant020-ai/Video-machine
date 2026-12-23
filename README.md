@@ -18,3 +18,10 @@ python make_rocky_video.py --offline   # placeholder diye dry render
 
 ## English
 Daily Bangla adventure/moral Shorts: Gemini story (Rocky dialogue + moral) → Bengali TTS with fallbacks → Pixar-style 3D-cartoon scene images with a locked Rocky character description in every prompt + cinematic camera movement/effects → Bengali captions/title card → music/SFX → metadata → direct YouTube upload on scheduled runs only. Blender primitive render is legacy. Honest limit: AI scene stills + camera movement, not true animation/lip-sync.
+
+## Animated pipeline (Alex approved 2026-12-23, ekhon main style)
+2D village cartoon, character act + dialogue, caption chara, bhalo Bengali voice.
+- Short: `python make_rocky_animated.py --mode short` → 720x1280, ~59s, daily story rotation (`rocky_stories.py`, 6 golpo), `final.mp4` + thumbnail/title/description/tags (`rocky_meta.py`).
+- Long: `python make_rocky_animated.py --mode long` → 1280x720, ~9:30, 5 chapter, description-e chapter timestamp. Weekly schedule ekhono lagano hoyni; manual workflow copy `weekly-long-workflow-animated.yml`.
+- Daily workflow copy: `daily-video-workflow-animated.yml` (browser diye `.github/workflows/daily-video.yml`-te commit korte hobe, app-er workflow push permission nei).
+- Thumbnail: prottek video-te `thumbnail.jpg` (boro text + Rocky), upload-er por `thumbnails/set` try hoy; fail hole video upload atke na, thumbnail release/artifact-e thake.
