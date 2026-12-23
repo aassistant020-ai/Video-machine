@@ -90,6 +90,7 @@ jobs:
           git add story_history.json
           if [ -f feed.xml ]; then git add feed.xml; fi
           git commit -m "story history and feed" || echo "nothing to commit"
+          git pull --rebase origin main || true
           git push
       - name: Phone e notification pathai
         env:
