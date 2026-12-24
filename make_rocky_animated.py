@@ -584,6 +584,12 @@ def main():
         chapters = None
     print(f"mode={a.mode} story={story['id']} lines={len(lines)} dur={dur:.0f}s")
     if a.mode in ("short", "long"):
+        # Alex 2026-12-24 script rules gate: hook/main point/mill/
+        # moja/payoff/moral/continuity/one-speaker na mille render na.
+        import script_rules
+        script_rules.check_or_raise(story)
+        print("script rules ok")
+    if a.mode in ("short", "long"):
         rocky_meta.write_meta_files(story, a.mode, chapters, a.meta_dir)
         import json
         with open(os.path.join(a.meta_dir, "story.json"), "w",
