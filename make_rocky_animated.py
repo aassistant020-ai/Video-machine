@@ -421,20 +421,42 @@ def synth_voice(work, lines=None):
     for i, (start, end, scene, speaker, text) in enumerate(lines):
         raw = os.path.join(work, f"line{i}.mp3")
         ok = os.path.exists(raw) and os.path.getsize(raw) > 3000  # resume
-        # Matching natural voices (Alex 2026-12-24)
+        # Matching natural voices (Alex 2026-12-24: ager pitch/rate-e
+        # chipmunk/robotic lagchilo). Rocky young boy = Tanishaa halka
+        # pitch, dadu = Bashkar slow/low, narrator = Pradeep calm.
         edge = {"rocky": ("bn-IN-TanishaaNeural", "+3%", "+3Hz"),
                 "old": ("bn-IN-BashkarNeural", "-9%", "-9Hz"),
                 "narr": ("bn-BD-PradeepNeural", "-2%", "-2Hz")}[speaker]
         if not ok:
-            try:
-                subprocess.run([sys.executable, "-m", "edge_tts", "--voice", edge[0],
-                                "--rate", edge[1], "--pitch", edge[2],
-                                "--text", text, "--write-media", raw],
-                               check=True, timeout=60, capture_output=True)
-                ok = os.path.getsize(raw) > 3000
-                if ok: print(f"voice line{i}: edge-tts {edge[0]}")
-            except Exception:
-                ok = False
+            # Voice lock: eki voice thakbe. Kichu voice-e pitch/rate
+            # adjustment fail kore (2026-12-24 long run: Bashkar/Pradeep
+            # sob line gTTS fallback), tai age locked pitch/rate, tarpor
+            # no-pitch, tarpor plain — voice kokhono bodlabe na.
+            import time as _time
+            variants = [(edge[1], edge[2]), (edge[1], "+0Hz"),
+                        ("+0%", "+0Hz")]
+            for rate, pitch in variants:
+                for attempt in range(2):
+                    try:
+                        r = subprocess.run(
+                            [sys.executable, "-m", "edge_tts", "--voice",
+                             edge[0], "--rate", rate, "--pitch", pitch,
+                             "--text", text, "--write-media", raw],
+                            timeout=60, capture_output=True, text=True)
+                        ok = (r.returncode == 0 and os.path.exists(raw)
+                              and os.path.getsize(raw) > 3000)
+                        if ok:
+                            print(f"voice line{i}: edge-tts {edge[0]}"
+                                  f" rate={rate} pitch={pitch}")
+                            break
+                        err = (r.stderr or r.stdout or "").strip()[-200:]
+                        print(f"WARN edge-tts line{i} {edge[0]} rate={rate}"
+                              f" pitch={pitch} rc={r.returncode}: {err}")
+                    except Exception as e:
+                        print(f"WARN edge-tts line{i} {edge[0]}: {e}")
+                    _time.sleep(2)
+                if ok:
+                    break
         if not ok and os.path.exists("/opt/hatch/bin/tts"):
             muse = {"rocky": ("avocado_v2:ronan", "105"),
                     "old": ("avocado_v2:TruthTeller", "90"),
@@ -456,10 +478,11 @@ def synth_voice(work, lines=None):
         dur = float(subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", raw]))
-        tempo = max(0.9, min(1.15, dur / slot))
+        tempo = max(0.9, min(1.15, dur / slot))  # beshi speed = robotic
         out = os.path.join(work, f"line{i}.wav")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
-                        f"atempo={tempo:.3f},loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", out], check=True)
+                        f"atempo={tempo:.3f},loudnorm=I=-16:TP=-1.5:LRA=11",
+                        "-ar", "44100", out], check=True)
         clips.append((start, out))
     return clips
 
