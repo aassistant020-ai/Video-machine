@@ -438,9 +438,12 @@ def synth_voice(work, lines=None):
             for rate, pitch in variants:
                 for attempt in range(2):
                     try:
+                        # --rate=-9% form: alada arg hole argparse
+                        # negative value-ke option bhebe error dey
+                        # (2026-12-24 long run #2 log-e dhora poreche).
                         r = subprocess.run(
                             [sys.executable, "-m", "edge_tts", "--voice",
-                             edge[0], "--rate", rate, "--pitch", pitch,
+                             edge[0], f"--rate={rate}", f"--pitch={pitch}",
                              "--text", text, "--write-media", raw],
                             timeout=60, capture_output=True, text=True)
                         ok = (r.returncode == 0 and os.path.exists(raw)
