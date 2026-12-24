@@ -140,8 +140,10 @@ Make the story feel completely different from the recent stories listed here: {r
 The story must have: a clear goal, a danger, a clever or kind solution, a satisfying ending
 (a small surprise or twist is welcome), and a clear kind moral in the last scene
 (helping others, honesty, courage or friendship - said simply, not preachy).
-Include at least one short spoken dialogue line from Rocky himself in the narration,
-like: রকি বলল, "ভয় পেয়ো না, আমি আছি!"
+Dialogue: most scenes are characters speaking directly (short, fun,
+lively lines). ONE speaker per scene - only that character talks in
+that scene, never two voices in one narration line, and never quoted
+dialogue inside a narrator line.
 Every scene must SHOW what its narration says.
 
 Rules:
@@ -179,10 +181,13 @@ Return only JSON in exactly this format:
 """
 
 
+from script_rules import SCRIPT_RULES  # noqa: E402
+
+
 def build_prompt(brief, history):
     titles = [h.get("title", "") for h in history[-15:] if h.get("title")]
     recent = "; ".join(titles) if titles else "none yet"
-    text = BASE_PROMPT.format(recent=recent, **brief)
+    text = BASE_PROMPT.format(recent=recent, **brief) + "\n" + SCRIPT_RULES
     return text.replace("HERO_NAME", HERO)
 
 
