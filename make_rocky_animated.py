@@ -421,9 +421,10 @@ def synth_voice(work, lines=None):
     for i, (start, end, scene, speaker, text) in enumerate(lines):
         raw = os.path.join(work, f"line{i}.mp3")
         ok = os.path.exists(raw) and os.path.getsize(raw) > 3000  # resume
-        edge = {"rocky": ("bn-IN-BashkarNeural", "+8%", "+6Hz"),
-                "old": ("bn-IN-BashkarNeural", "-12%", "-18Hz"),
-                "narr": ("bn-BD-PradeepNeural", "-4%", "-4Hz")}[speaker]
+        # Matching natural voices (Alex 2026-12-24)
+        edge = {"rocky": ("bn-IN-TanishaaNeural", "+3%", "+3Hz"),
+                "old": ("bn-IN-BashkarNeural", "-9%", "-9Hz"),
+                "narr": ("bn-BD-PradeepNeural", "-2%", "-2Hz")}[speaker]
         if not ok:
             try:
                 subprocess.run([sys.executable, "-m", "edge_tts", "--voice", edge[0],
@@ -455,10 +456,10 @@ def synth_voice(work, lines=None):
         dur = float(subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", raw]))
-        tempo = max(0.85, min(1.45, dur / slot))
+        tempo = max(0.9, min(1.15, dur / slot))
         out = os.path.join(work, f"line{i}.wav")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
-                        f"atempo={tempo:.3f}", "-ar", "44100", out], check=True)
+                        f"atempo={tempo:.3f},loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", out], check=True)
         clips.append((start, out))
     return clips
 
