@@ -1,0 +1,74 @@
+name: Rocky long video
+on:
+  workflow_dispatch:
+    inputs:
+      privacy:
+        description: "Upload privacy"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+permissions:
+  contents: write
+concurrency:
+  group: rocky-long-video
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install tools (animated pipeline)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
+          pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Render Rocky animated long video
+        timeout-minutes: 110
+        run: |
+          set -o pipefail
+          python make_rocky_animated.py --mode long --out rocky_long_animated.mp4 2>&1 | tee render.log
+          ls -lh rocky_long_animated.mp4 thumbnail.jpg
+      - name: Voice lock check (upload-er age, fail hole upload na)
+        run: |
+          echo "edge-tts lines:"; grep -c "voice line.*edge-tts" render.log || true
+          grep "voice line" render.log | sort | uniq -c | head -20
+          if grep -q "gTTS fallback" render.log; then echo "FAIL: gTTS fallback voice, voice lock mile ni"; exit 1; fi
+          if grep -q "muse-tts" render.log; then echo "FAIL: muse-tts fallback voice, voice lock mile ni"; exit 1; fi
+          grep -q "edge-tts bn-IN-TanishaaNeural" render.log || { echo "FAIL: Rocky Tanishaa voice line nei"; exit 1; }
+          ffprobe -v error -show_entries format=duration -of csv=p=0 rocky_long_animated.mp4
+          ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 rocky_long_animated.mp4 | grep -q aac || { echo "FAIL: audio track nei"; exit 1; }
+          echo "VOICE LOCK OK"
+      - run: python make_meta.py
+      - name: Publish release (video + thumbnail)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="long-$(TZ=Asia/Kolkata date +%F-%H%M)"
+          gh release create "$TAG" rocky_long_animated.mp4 thumbnail.jpg --draft --title "$(cat title.txt)" --notes-file notes.txt
+      - name: Direct YouTube upload (thumbnail try, fail holeo video jabe)
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_VIDEO_PATH: rocky_long_animated.mp4
+          YT_PRIVACY: ${{ inputs.privacy }}
+        run: python upload_youtube.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rocky-long-video
+          retention-days: 3
+          path: |
+            rocky_long_animated.mp4
+            thumbnail.jpg
+            meta.json
+            story.json
+            render.log
