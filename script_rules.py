@@ -57,7 +57,7 @@ PAYOFF_WORDS = ["ধন্যবাদ", "ভালোবাসা", "ক্ষ�
 def validate_script(story):
     """Return list of problems (empty = script Alex-er rule meneche).
 
-    story: dict with lines=[(scene, speaker, text), ...] and
+    story: dict with lines=[(scene, speaker, text[, visual_entities]), ...] and
     optional moral_bn / summary_bn.
     """
     problems = []
@@ -66,7 +66,8 @@ def validate_script(story):
         return ["script khub choto: kompokkhe 5 line lagbe"]
 
     # 1. Ek scene-e ek speaker, narrator-e quoted dialogue na
-    for i, (_scene, speaker, text) in enumerate(lines, 1):
+    for i, _line in enumerate(lines, 1):
+        _scene, speaker, text = _line[:3]
         if speaker not in SPEAKERS:
             problems.append(f"line {i}: ajana speaker '{speaker}'")
         if speaker == "narr" and any(q in text for q in ('"', "“", "”")):
@@ -78,7 +79,7 @@ def validate_script(story):
                             "speaker-er kotha dhukeche")
 
     # 2. Strong hook prothom 2 line-e
-    head = " ".join(t for _s, _sp, t in lines[:2])
+    head = " ".join(l[2] for l in lines[:2])
     if not any(m in head for m in HOOK_MARKS):
         problems.append("hook nei: prothom 2 line-e proshno/bhoy/obak/"
                         "moja kichu nei")
@@ -88,14 +89,14 @@ def validate_script(story):
         problems.append("main point clear na: summary_bn/moral_bn nei")
 
     # 4. Cause-effect chain: connector choriye thakbe
-    joined = [t for _s, _sp, t in lines]
+    joined = [l[2] for l in lines]
     hits = sum(1 for t in joined if any(c in t for c in CONNECTORS))
     if hits < max(2, len(lines) // 6):
         problems.append("cause-effect mill kom: connector (tai/karon/"
                         "kintu/tarpor) diye scene jora nei")
 
     # 5. Moja dialogue: beshir bhag line character-er mukhe
-    dialogue = [t for _s, sp, t in lines if sp != "narr"]
+    dialogue = [l[2] for l in lines if l[1] != "narr"]
     if len(dialogue) < len(lines) * 0.4:
         problems.append("dialogue kom: golpo sudhu narration-e bola "
                         "hochhe, character-der moja kotha lagbe")
@@ -115,7 +116,7 @@ def validate_script(story):
                             "sesh muhurto thekei berote hobe")
 
     # 7. Continuity: jaiga ghono ghono lafabe na
-    scenes = [s for s, _sp, _t in lines]
+    scenes = [l[0] for l in lines]
     changes = sum(1 for a, b in zip(scenes, scenes[1:]) if a != b)
     if changes > len(lines) // 2 + 2:
         problems.append("continuity bhangche: jaiga khub ghono ghono "

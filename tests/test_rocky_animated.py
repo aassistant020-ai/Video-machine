@@ -15,7 +15,7 @@ class AnimatedShortTest(unittest.TestCase):
         for s in stories.SHORT_STORIES:
             self.assertEqual(len(s["lines"]), 10)
             self.assertTrue(2 <= len(s["thumb_text"].split()) <= 5)
-            for scene, speaker, text in s["lines"]:
+            for scene, speaker, text, ents in s["lines"]:
                 self.assertIn(scene, anim.BGS)
                 self.assertIn(speaker, ("narr", "rocky", "old"))
                 self.assertTrue(text.strip())
@@ -59,7 +59,7 @@ class AnimatedLongTest(unittest.TestCase):
             if not chapters or chapters[-1] != ch:
                 chapters.append(ch)
         self.assertEqual(chapters, story["chapters"])
-        for scene, speaker, _ in story["lines"]:
+        for scene, speaker, *_ in story["lines"]:
             self.assertIn(scene, anim.BGS)
             self.assertIn(speaker, ("narr", "rocky", "old"))
 
@@ -90,7 +90,7 @@ class AnimatedLongTest(unittest.TestCase):
                           "moral_bn", "emoji"):
                 self.assertTrue(story[field].strip(), (story["id"], field))
             self.assertTrue(2 <= len(story["thumb_text"].split()) <= 5)
-            for scene, speaker, text in story["lines"]:
+            for scene, speaker, text, ents in story["lines"]:
                 self.assertIn(scene, anim.BGS)
                 self.assertIn(speaker, ("narr", "rocky", "old"))
                 self.assertTrue(text.strip())
@@ -98,7 +98,7 @@ class AnimatedLongTest(unittest.TestCase):
     def test_new_long_story_line_lengths(self):
         # Notun 2 story: prottek line voice-e ~9-10s (140-200 char).
         for story in stories.LONG_STORIES[1:]:
-            for _scene, _speaker, text in story["lines"]:
+            for _scene, _speaker, text, _ents in story["lines"]:
                 self.assertTrue(140 <= len(text) <= 200,
                                 (story["id"], len(text), text))
 
@@ -193,3 +193,27 @@ class MetaThumbnailTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VisualEntityGateTest(unittest.TestCase):
+    """Alex 2026-12-25: jeta bolbe, seta dekhabe (fail-closed)."""
+
+    def test_bank_all_stories_pass_gate(self):
+        for story in stories.SHORT_STORIES:
+            lines = stories.line_times(story["lines"], stories.SHORT_SLOT)
+            anim.validate_lines(lines)
+        for story in stories.LONG_STORIES:
+            lines = stories.line_times(story["lines"], stories.LONG_SLOT)
+            anim.validate_lines(lines)
+
+    def test_mention_without_entity_rejected(self):
+        lines = [(0, 5.9, "forest", "rocky",
+                  "ওই তো ছাগলছানা কাঁদছে!", [])]
+        with self.assertRaises(ValueError):
+            anim.validate_lines(lines)
+
+    def test_goat_visible_every_line(self):
+        story = [s for s in stories.SHORT_STORIES
+                 if s["id"] == "hariye-jawa-chagol"][0]
+        for _scene, _sp, _text, ents in story["lines"]:
+            self.assertIn("goat_kid", ents)
