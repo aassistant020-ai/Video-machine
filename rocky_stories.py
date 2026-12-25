@@ -1,5 +1,11 @@
 """Rocky animated story bank (Alex approved style 2026-12-23).
 
+STYLE LOCK (Alex, 2026-12-25): same rich style-e daily Short upload
+hobe. Fixed: rich 2D style, locked voice, no captions, one speaker
+per scene, visual-entity gate. Daily change sudhu topic, place,
+side character ar lesson. Notun story likhle prottek line-e
+visual_entities dite hobe, na hole gate reject korbe.
+
 2D village cartoon, characters act + dialogue, NO burned captions,
 good Bengali voices. Short = 10 lines x 5.9s = 59s vertical.
 Long = 3 stories (54-60 lines x 9.5s, ~9-9:30) landscape,

@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 """Rocky rich painted 2D pipeline (Alex locked style 2026-12-24).
 
+STYLE LOCK (Alex, 2026-12-25): "erokom same style short upload hobe
+daily. J gulo daily changes korte bolechi segulo change korbe just.
+R erokom style ei rakho."
+Mane FIXED thakbe: rich painted 2D style, locked voice, no captions,
+one speaker per scene (sudhu speaker-er mukh norbe), visual-entity
+gate (dialogue-e ja bolbe visual-e tai dekhabe).
+Daily CHANGE hobe sudhu: topic, place, side character, lesson.
+Alex notun sample pass na kora porjonto keu style bodlabe na.
+
 Rich painterly Indian-village cartoon: layered textured backgrounds
 (brush-dab foliage/sky/ground, detailed houses/stall/river), shaded
 expressive characters, camera pan/zoom, walk/gesture/wave acting.
@@ -1068,7 +1077,7 @@ def _quadruped(d, x, y, s, t, body, patch, face=1, horns=0.0,
         d.line([(x+lx*s, y+18*s), (x+lx*s+sw, y+62*s)],
                fill=shade(body, 0.86), width=max(3, int(13*s)))
         d.rounded_rectangle([x+lx*s+sw-9*s, y+56*s, x+lx*s+sw+13*s, y+68*s],
-                            5*s, fill=(90, 70, 58))
+                            3*s, fill=(90, 70, 58))
     # tail wag
     wag = math.sin(t * 7) * 16*s
     d.line([(x-72*s*face, y-22*s), (x-96*s*face, y-52*s+wag)],
